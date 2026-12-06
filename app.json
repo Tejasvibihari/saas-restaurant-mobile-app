@@ -3,7 +3,15 @@
     "name": "saas-restaurant",
     "slug": "saas-restaurant",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
+    "plugins": [
+      [
+        "expo-router",
+        {
+          "root": "src/app"
+        }
+      ]
+    ],
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
@@ -15,7 +23,8 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "package": "com.tejasvibihari.saasrestaurant"
     },
     "web": {
       "favicon": "./assets/favicon.png"
