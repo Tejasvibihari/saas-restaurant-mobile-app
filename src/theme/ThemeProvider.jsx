@@ -4,17 +4,37 @@ import { palettes } from './tokens';
 
 const ThemeContext = createContext(null);
 
-function hexToRgba(hex, alpha) {
-  if (typeof hex !== 'string') return null;
-  const clean = hex.trim().replace(/^#/, '');
-  const full = clean.length === 3
-    ? clean.split('').map((c) => c + c).join('')
-    : clean;
-  if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
-  const r = parseInt(full.slice(0, 2), 16);
-  const g = parseInt(full.slice(2, 4), 16);
-  const b = parseInt(full.slice(4, 6), 16);
-  return `rgba(${r},${g},${b},${alpha})`;
+function colorToRgba(color, alpha) {
+  if (typeof color !== 'string') return null;
+  const trimmed = color.trim();
+  if (trimmed.startsWith('#')) {
+    const clean = trimmed.slice(1);
+    const full = clean.length === 3 || clean.length === 4
+      ? clean.slice(0, 3).split('').map((c) => c + c).join('')
+      : clean.length >= 6
+        ? clean.slice(0, 6)
+        : '';
+    if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
+    const r = parseInt(full.slice(0, 2), 16);
+    const g = parseInt(full.slice(2, 4), 16);
+    const b = parseInt(full.slice(4, 6), 16);
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+  const rgbMatch = trimmed.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (rgbMatch) {
+    return `rgba(${rgbMatch[1]},${rgbMatch[2]},${rgbMatch[3]},${alpha})`;
+  }
+  return null;
+}
+
+function isValidColor(color) {
+  if (typeof color !== 'string') return false;
+  const trimmed = color.trim();
+  return (
+    /^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(trimmed) ||
+    /^rgba?\([^)]+\)$/i.test(trimmed) ||
+    /^hsla?\([^)]+\)$/i.test(trimmed)
+  );
 }
 
 export function ThemeProvider({ children }) {
@@ -41,7 +61,7 @@ export function ThemeProvider({ children }) {
   const applyAppearance = useCallback((nextAppearance) => {
     if (!nextAppearance) return;
     setAppearance(nextAppearance);
-    if (typeof nextAppearance.primaryColor === 'string' && /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(nextAppearance.primaryColor.trim())) {
+    if (isValidColor(nextAppearance.primaryColor)) {
       setPrimaryColor(nextAppearance.primaryColor.trim());
     }
     if (nextAppearance.theme && nextAppearance.theme !== 'system') {
@@ -52,7 +72,7 @@ export function ThemeProvider({ children }) {
   const colors = useMemo(() => {
     const base = palettes[theme];
     if (!primaryColor) return base;
-    const soft = hexToRgba(primaryColor, theme === 'dark' ? 0.16 : 0.11) || base.accentSoft;
+    const soft = colorToRgba(primaryColor, theme === 'dark' ? 0.16 : 0.11) || base.accentSoft;
     return {
       ...base,
       accent: primaryColor,

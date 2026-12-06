@@ -67,6 +67,26 @@ export const dashboardApi = {
   },
 };
 
+export const ordersApi = {
+  list: ({ status = 'active', branchId } = {}) => {
+    const params = new URLSearchParams({ status });
+    if (branchId) params.set('branchId', branchId);
+    return get(`/api/v1/admin/orders?${params.toString()}`);
+  },
+  updateStatus: (id, body) => patch(`/api/v1/admin/orders/${id}/status`, body),
+  verifyPayment: (id, action) => patch(`/api/v1/admin/orders/${id}/verify-payment`, { action }),
+  platformFeatures: () => apiRequest('/api/v1/public/menu/platform-features', { auth: false }),
+};
+
+export const tablesApi = {
+  getOverview: () => get('/api/v1/admin/tables'),
+};
+
+export const notificationsApi = {
+  list: () => get('/api/v1/admin/notifications'),
+  registerPushToken: (body) => post('/api/v1/admin/notifications/push-token', body),
+};
+
 export const onboardingApi = {
   getState: () => get('/api/v1/admin/onboarding'),
   saveRestaurant: (body) => patch('/api/v1/admin/onboarding/restaurant', body),

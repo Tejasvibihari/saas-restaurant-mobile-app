@@ -8,6 +8,7 @@ import { StatCard } from '../../components/stat-card';
 import { Spinner } from '../../components/ui/Spinner';
 import { NAV_ITEMS, canAccessPath } from '../../config/navigation';
 import { dashboardApi } from '../../services/api';
+import { subscribeOrderUpdates } from '../../services/notifications/order-notifications';
 import { useTheme } from '../../theme/ThemeProvider';
 import { radius } from '../../theme/tokens';
 import { useAuth } from '../auth/AuthProvider';
@@ -80,7 +81,11 @@ export function DashboardScreen() {
 
   useEffect(() => {
     const timer = setTimeout(() => loadDashboard(), 0);
-    return () => clearTimeout(timer);
+    const unsubscribe = subscribeOrderUpdates(loadDashboard);
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
   }, [loadDashboard]);
 
   const quickLinks = useMemo(

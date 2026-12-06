@@ -1,11 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BOTTOM_NAV_ITEMS, NAV_GROUPS, canAccessPath } from '../../config/navigation';
 import { useAuth } from '../../features/auth/AuthProvider';
-import { settingsApi } from '../../services/api';
+import { notificationsApi, settingsApi } from '../../services/api';
+import {
+  notifyOrderUpdates,
+  setupOrderNotifications,
+  showLocalOrderNotification,
+} from '../../services/notifications/order-notifications';
 import { useTheme } from '../../theme/ThemeProvider';
 import { radius, spacing } from '../../theme/tokens';
 
@@ -29,23 +34,92 @@ export function AppShell({ children }) {
   const { colors, isDark, toggleTheme, appearance, applyAppearance } = useTheme();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [restaurantTitle, setRestaurantTitle] = useState('');
 
-  // Hydrate saved primaryColor, theme, and brand icon from /api/v1/admin/settings (same as web AdminLayout).
-  useEffect(() => {
-    if (!user?.id) return undefined;
+  const syncSettings = useCallback(() => {
+    if (!user) return undefined;
     let cancelled = false;
     settingsApi
       .get()
       .then((data) => {
-        if (!cancelled && data?.settings?.appearance) {
+        if (cancelled) return;
+        if (data?.settings?.appearance) {
           applyAppearance(data.settings.appearance);
+        }
+        if (data?.restaurant?.name) {
+          setRestaurantTitle(data.restaurant.name);
         }
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [user?.id, applyAppearance]);
+  }, [user, applyAppearance]);
+
+  // Hydrate saved primaryColor, theme, and brand icon from /api/v1/admin/settings (same as web AdminLayout).
+  useEffect(() => syncSettings(), [syncSettings]);
+
+  // Re-sync appearance when returning to the app from background / web browser.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') syncSettings();
+    });
+    return () => sub.remove();
+  }, [syncSettings]);
+
+  // Register Android push notifications & poll for new orders to notify and auto-refresh.
+  const seenNotificationIds = useRef(new Set());
+  const seededNotifications = useRef(false);
+
+  const canReceiveOrderUpdates = useMemo(() => {
+    if (!user) return false;
+    if (canAccessPath(user, '/orders')) return true;
+    const perms = Array.isArray(user.permissions) ? user.permissions : [];
+    return perms.includes('*') || perms.includes('billing.collect');
+  }, [user]);
+
+  useEffect(() => {
+    if (!user || !canReceiveOrderUpdates) return undefined;
+    let cancelled = false;
+    let cleanupNotifications = () => {};
+
+    setupOrderNotifications(router).then((cleanup) => {
+      if (cancelled) cleanup?.();
+      else cleanupNotifications = cleanup;
+    });
+
+    const pollNotifications = async () => {
+      try {
+        const res = await notificationsApi.list();
+        const list = Array.isArray(res?.notifications) ? res.notifications : [];
+        if (!seededNotifications.current) {
+          list.forEach((n) => seenNotificationIds.current.add(n.id));
+          seededNotifications.current = true;
+          return;
+        }
+        const fresh = list.filter((n) => !seenNotificationIds.current.has(n.id));
+        if (fresh.length > 0) {
+          fresh.forEach((n) => seenNotificationIds.current.add(n.id));
+          notifyOrderUpdates();
+          for (const n of fresh) {
+            if (n.eventType === 'order_created' || n.eventType === 'order_updated' || n.eventType === 'payment_submitted') {
+              showLocalOrderNotification(n);
+            }
+          }
+        }
+      } catch {
+        // Ignore transient network errors during background polling.
+      }
+    };
+
+    pollNotifications();
+    const timer = setInterval(pollNotifications, 3000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      cleanupNotifications?.();
+    };
+  }, [user, canReceiveOrderUpdates, router]);
 
   const visibleGroups = useMemo(
     () =>
@@ -68,7 +142,7 @@ export function AppShell({ children }) {
         : 'Owner';
 
   const displayName = user?.name || user?.email || user?.phone || 'Restaurant Admin';
-  const restaurantName = user?.restaurantName || 'RestroAdmin';
+  const restaurantName = restaurantTitle || user?.restaurant?.name || user?.restaurantName || 'RestroAdmin';
   const initial = (displayName[0] || 'R').toUpperCase();
   const styles = makeStyles(colors);
 
@@ -204,7 +278,9 @@ export function AppShell({ children }) {
   );
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top }, isWide && styles.wideRoot]}>
+    <View style={styles.root}>
+      {insets.top > 0 && <View style={{ height: insets.top, backgroundColor: colors.accent }} />}
+      <View style={[{ flex: 1 }, isWide && styles.wideRoot]}>
       {isWide && (
         <View style={[styles.sidebar, collapsed ? styles.sidebarCollapsed : styles.sidebarExpanded]}>
           {renderSidebarBody({ isCollapsed: collapsed })}
@@ -288,6 +364,7 @@ export function AppShell({ children }) {
           </View>
         </Modal>
       )}
+      </View>
     </View>
   );
 }
