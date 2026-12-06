@@ -1,5 +1,12 @@
-import { ManagementScreen } from '../../components/management-screen';
+import { WebOnlyScreen } from '../../components/web-only-screen';
 
 export default function InventoryRoute() {
-  return <ManagementScreen title="Inventory" eyebrow="STOCK CONTROL" description="Monitor ingredients and spot items that need attention." metric="6" metricLabel="Items running low" />;
+  return (
+    <WebOnlyScreen
+      title="Inventory"
+      eyebrow="STOCK CONTROL"
+      description="Manage ingredients, stock levels, suppliers, and low-stock alerts."
+      webPath="/inventory"
+    />
+  );
 }

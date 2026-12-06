@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { PageHeader } from '../../components/page-header';
 import { SectionCard } from '../../components/section-card';
+import { OpenWebButton } from '../../components/web-only-screen';
 import { AlertModal, ConfirmationModal } from '../../components/ui/FeedbackDialogs';
 import { LoadingOverlay } from '../../components/ui/Spinner';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -18,8 +19,14 @@ export default function SettingsRoute() {
   const previewLoading = () => { setLoading(true); setTimeout(() => setLoading(false), 1300); };
 
   return <View>
-    <PageHeader eyebrow="PREFERENCES" title="Settings" description="Personalize your workspace and preview the reusable feedback patterns." />
+    <PageHeader eyebrow="PREFERENCES" title="Settings" description="Personalize your mobile session or open full workspace settings on the web." />
     <View style={styles.stack}>
+      <SectionCard title="Full Settings on Web">
+        <View style={styles.group}>
+          <Text style={styles.rowHint}>Manage brand colors, logos, billing, notifications, and security on the Web Admin Portal.</Text>
+          <OpenWebButton webPath="/settings" label="Open Settings on Web" />
+        </View>
+      </SectionCard>
       <SectionCard title="Appearance"><View style={styles.group}><View style={styles.row}><View><Text style={styles.rowTitle}>Color theme</Text><Text style={styles.rowHint}>Choose a theme for this session</Text></View><Pressable accessibilityRole="switch" accessibilityState={{ checked: isDark }} onPress={toggleTheme} style={styles.switch}><Text style={styles.switchText}>{isDark ? 'DARK' : 'LIGHT'}</Text></Pressable></View><Text style={styles.rowHint}>New sessions follow your device appearance until a theme is selected.</Text></View></SectionCard>
       <SectionCard title="Reusable feedback components"><View style={styles.stack}><Pressable accessibilityRole="button" style={styles.demoButton} onPress={() => setDialog('alert')}><Text style={styles.demoText}>Preview alert dialog</Text></Pressable><Pressable accessibilityRole="button" style={styles.demoButton} onPress={() => setDialog('confirm')}><Text style={styles.demoText}>Preview confirmation dialog</Text></Pressable><Pressable accessibilityRole="button" style={styles.demoButton} onPress={previewLoading}><Text style={styles.demoText}>Preview loading overlay</Text></Pressable></View></SectionCard>
       <SectionCard title="Account"><Pressable accessibilityRole="button" style={styles.demoButton} onPress={async () => { await logout(); router.replace('/(auth)/login'); }}><Text style={[styles.demoText, { color: colors.danger }]}>Sign out</Text></Pressable></SectionCard>

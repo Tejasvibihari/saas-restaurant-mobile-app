@@ -53,6 +53,20 @@ export const authApi = {
   google: (body) => post('/api/v1/admin/auth/google', body, { auth: false }),
 };
 
+export const settingsApi = {
+  get: () => get('/api/v1/admin/settings'),
+};
+
+export const dashboardApi = {
+  get: ({ scope, branchId } = {}) => {
+    const params = new URLSearchParams();
+    if (scope) params.set('scope', scope);
+    if (branchId) params.set('branchId', branchId);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return get(`/api/v1/admin/dashboard${qs}`);
+  },
+};
+
 export const onboardingApi = {
   getState: () => get('/api/v1/admin/onboarding'),
   saveRestaurant: (body) => patch('/api/v1/admin/onboarding/restaurant', body),
