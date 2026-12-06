@@ -3,6 +3,7 @@
     "name": "saas-restaurant",
     "slug": "saas-restaurant",
     "version": "1.0.0",
+    "scheme": "saasrestaurant",
     "orientation": "default",
     "plugins": [
       [
@@ -10,10 +11,24 @@
         {
           "root": "src/app"
         }
-      ]
+      ],
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-mark-light.png",
+          "backgroundColor": "#F4F4F6",
+          "imageWidth": 210,
+          "dark": {
+            "image": "./assets/splash-mark-dark.png",
+            "backgroundColor": "#050505"
+          }
+        }
+      ],
+      "@react-native-google-signin/google-signin"
     ],
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true
     },
