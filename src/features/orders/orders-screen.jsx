@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { PageHeader } from '../../components/page-header';
 import { SectionCard } from '../../components/section-card';
 import { AppModal, DialogButton } from '../../components/ui/AppModal';
 import { ConfirmationModal } from '../../components/ui/FeedbackDialogs';
 import { Spinner } from '../../components/ui/Spinner';
+import { canAccessPath } from '../../config/navigation';
+import { useAuth } from '../../features/auth/AuthProvider';
 import { ordersApi, tablesApi } from '../../services/api';
 import { subscribeOrderUpdates } from '../../services/notifications/order-notifications';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -49,7 +52,27 @@ function getStatusTone(status, colors) {
 }
 
 export function OrdersScreen() {
+  const router = useRouter();
+  const { user } = useAuth();
   const { colors } = useTheme();
+
+  const isOwnerOrManager =
+    user?.userType === 'admin' ||
+    user?.userType === 'branch_manager' ||
+    (!user?.userType && user?.role === 'admin');
+  const perms = Array.isArray(user?.permissions) ? user.permissions : [];
+  const canTakeOrder = useMemo(() => canAccessPath(user, '/take-order'), [user]);
+  const canUpdateStatus =
+    isOwnerOrManager ||
+    perms.includes('*') ||
+    perms.includes('orders.update_status') ||
+    perms.includes('kitchen.kds') ||
+    perms.includes('billing.collect');
+  const canVerifyPayment =
+    isOwnerOrManager ||
+    perms.includes('*') ||
+    perms.includes('billing.collect') ||
+    perms.includes('orders.update_status');
   const [branches, setBranches] = useState([]);
   const [selectedBranchId, setSelectedBranchId] = useState('');
   const [statusFilter, setStatusFilter] = useState('active');
@@ -163,15 +186,27 @@ export function OrdersScreen() {
             : 'Track live dine-in and takeaway orders, kitchen status, and verify UPI payments.'
         }
         action={
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Refresh orders"
-            onPress={loadOrders}
-            style={styles.refreshBtn}
-          >
-            <Ionicons name="refresh-outline" size={16} color={colors.text} />
-            <Text style={styles.refreshText}>Refresh</Text>
-          </Pressable>
+          <View style={styles.headerActions}>
+            {canTakeOrder && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Take Order"
+                onPress={() => router.navigate('/take-order')}
+                style={styles.primaryBtn}
+              >
+                <Text style={styles.primaryBtnText}>+ Take Order</Text>
+              </Pressable>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Refresh orders"
+              onPress={loadOrders}
+              style={styles.refreshBtn}
+            >
+              <Ionicons name="refresh-outline" size={16} color={colors.text} />
+              <Text style={styles.refreshText}>Refresh</Text>
+            </Pressable>
+          </View>
         }
       />
 
@@ -366,7 +401,7 @@ export function OrdersScreen() {
                 </View>
 
                 {/* UPI Payment Verification */}
-                {isPendingVerify && (
+                {isPendingVerify && canVerifyPayment && (
                   <View style={styles.verifyBox}>
                     <View>
                       <Text style={styles.verifyTitle}>UPI Payment Verification Requested</Text>
@@ -406,7 +441,7 @@ export function OrdersScreen() {
 
                 {/* Order Actions & Thermal Receipt */}
                 <View style={styles.actionsFooter}>
-                  {!order.sessionClosed && (
+                  {!order.sessionClosed && canUpdateStatus && (
                     <View style={styles.actionRow}>
                       {nextAction && (
                         <Pressable
@@ -546,6 +581,7 @@ export function OrdersScreen() {
 
 function makeStyles(colors) {
   return StyleSheet.create({
+    headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     refreshBtn: {
       flexDirection: 'row',
       alignItems: 'center',

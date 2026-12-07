@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Redirect, router } from 'expo-router';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { AppButton, ChoiceChip, FormField, FormMessage } from '../components/auth/auth-primitives';
 import { Spinner } from '../components/ui/Spinner';
 import { useAuth, needsOnboarding } from '../features/auth/AuthProvider';
+import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 import { onboardingApi } from '../services/api';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius } from '../theme/tokens';
@@ -62,6 +63,7 @@ export default function OnboardingScreen() {
   const { user, status, applyUser, logout } = useAuth();
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
+  const keyboardHeight = useKeyboardHeight();
   const compact = width < 620;
   const [step, setStep] = useState(() => startStep(user));
   const [restaurant, setRestaurant] = useState(() => ({ name: user?.restaurant?.name || '', category: user?.restaurant?.category || 'restaurant', cuisine: user?.restaurant?.cuisine || '', country: user?.restaurant?.country || 'India', city: user?.restaurant?.city || '' }));
@@ -180,9 +182,9 @@ export default function OnboardingScreen() {
 
   const signOut = async () => { await logout(); router.replace('/(auth)/login'); };
 
-  return <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled"><View style={styles.column}>
+  return <View style={styles.root}><ScrollView contentContainerStyle={[styles.scroll, keyboardHeight > 0 && { paddingBottom: keyboardHeight + 24 }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets><View style={styles.column}>
     <View style={styles.top}><View style={styles.brand}><View style={styles.brandMark}><Text style={styles.brandLetter}>R</Text></View><Text style={styles.brandText}>Restaurant · Admin</Text></View><Pressable onPress={signOut} style={styles.exitButton}><Text style={styles.exitText}>Save & exit</Text></Pressable></View>
     <View style={styles.progress}>{STEPS.map((item, index) => <View key={item.key} style={[styles.progressItem, item.key === step && styles.progressActive]}><Text style={[styles.progressText, item.key === step && styles.progressActiveText]}>{index + 1}</Text><Text style={[styles.progressText, item.key === step && styles.progressActiveText]}>{item.label}</Text></View>)}</View>
     <View style={styles.card}><Text style={styles.stepLabel}>STEP {stepIndex + 1} OF {STEPS.length} · {STEPS[stepIndex]?.label.toUpperCase()}</Text><Text style={styles.title}>{stepTitle[0]}</Text><Text style={styles.subtitle}>{stepTitle[1]}</Text><FormMessage>{error}</FormMessage>{renderStep()}<View style={styles.footer}>{stepIndex > 0 ? <AppButton title="Back" variant="secondary" onPress={() => { setError(''); setStep(STEPS[stepIndex - 1].key); }} style={styles.back} /> : <View style={styles.back} />}<AppButton title={step === 'finish' ? 'Start free trial' : 'Continue'} onPress={saveStep} loading={loading} style={styles.primary} /></View></View>
-  </View></ScrollView></KeyboardAvoidingView>;
+  </View></ScrollView></View>;
 }

@@ -136,16 +136,28 @@ export function DashboardScreen() {
         title={title}
         description={description}
         action={
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Refresh dashboard"
-            onPress={loadDashboard}
-            disabled={loading}
-            style={[styles.refreshBtn, loading && styles.refreshBtnDisabled]}
-          >
-            <Ionicons name="refresh-outline" size={16} color={colors.text} />
-            <Text style={styles.refreshText}>{loading ? 'Refreshing…' : 'Refresh'}</Text>
-          </Pressable>
+          <View style={styles.headerActions}>
+            {canAccessPath(user, '/take-order') && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Take Order"
+                onPress={() => router.navigate('/take-order')}
+                style={styles.takeOrderBtn}
+              >
+                <Text style={styles.takeOrderBtnText}>+ Take Order</Text>
+              </Pressable>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Refresh dashboard"
+              onPress={loadDashboard}
+              disabled={loading}
+              style={[styles.refreshBtn, loading && styles.refreshBtnDisabled]}
+            >
+              <Ionicons name="refresh-outline" size={16} color={colors.text} />
+              <Text style={styles.refreshText}>{loading ? 'Refreshing…' : 'Refresh'}</Text>
+            </Pressable>
+          </View>
         }
       />
 
@@ -471,6 +483,14 @@ export function DashboardScreen() {
 function makeStyles(colors) {
   return StyleSheet.create({
     sections: { gap: 16 },
+    headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    takeOrderBtn: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: radius.sm,
+      backgroundColor: colors.accent,
+    },
+    takeOrderBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
     refreshBtn: {
       flexDirection: 'row',
       alignItems: 'center',

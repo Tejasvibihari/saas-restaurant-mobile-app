@@ -73,6 +73,11 @@ export const ordersApi = {
     if (branchId) params.set('branchId', branchId);
     return get(`/api/v1/admin/orders?${params.toString()}`);
   },
+  posContext: (branchId) => {
+    const qs = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
+    return get(`/api/v1/admin/orders/pos-context${qs}`);
+  },
+  createManual: (body) => post('/api/v1/admin/orders/manual', body),
   updateStatus: (id, body) => patch(`/api/v1/admin/orders/${id}/status`, body),
   verifyPayment: (id, action) => patch(`/api/v1/admin/orders/${id}/verify-payment`, { action }),
   platformFeatures: () => apiRequest('/api/v1/public/menu/platform-features', { auth: false }),

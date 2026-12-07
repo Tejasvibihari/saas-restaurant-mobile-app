@@ -14,6 +14,12 @@ export const NAV_GROUPS = [
     label: 'Operations',
     items: [
       {
+        path: '/take-order',
+        label: 'Take Order',
+        icon: 'add-circle-outline',
+        activeIcon: 'add-circle',
+      },
+      {
         path: '/orders',
         label: 'Orders',
         icon: 'receipt-outline',
@@ -88,15 +94,31 @@ export const BOTTOM_NAV_ITEMS = [
   { label: 'Dashboard', path: '/', icon: 'stats-chart-outline', activeIcon: 'stats-chart' },
 ];
 
+export const WAITER_BOTTOM_NAV_ITEMS = [
+  { label: 'Take Order', path: '/take-order', icon: 'add-circle-outline', activeIcon: 'add-circle' },
+  { label: 'Orders', path: '/orders', icon: 'receipt-outline', activeIcon: 'receipt' },
+  { label: 'Table', path: '/table', icon: 'grid-outline', activeIcon: 'grid' },
+  { label: 'Dashboard', path: '/', icon: 'stats-chart-outline', activeIcon: 'stats-chart' },
+];
+
+export function getBottomNavItems(user) {
+  const isWaiter = user?.userType === 'staff' && user?.role === 'waiter';
+  if (isWaiter && canAccessPath(user, '/take-order')) {
+    return WAITER_BOTTOM_NAV_ITEMS;
+  }
+  return BOTTOM_NAV_ITEMS.filter((item) => canAccessPath(user, item.path));
+}
+
 export const NAV_ITEMS = NAV_GROUPS.flatMap((group) =>
   group.items.map((item) => ({ ...item, group: group.label })),
 );
 
 const ROUTE_PERMISSIONS = {
   '/': null,
+  '/take-order': ['orders.create', 'orders.update_status'],
   '/orders': ['orders.view', 'orders.create', 'orders.update_status', 'kitchen.kds'],
-  '/table': ['tables.manage'],
-  '/menu': ['menu.view', 'menu.availability'],
+  '/table': ['tables.manage', 'orders.view', 'orders.create'],
+  '/menu': ['menu.view', 'menu.availability', 'orders.view', 'orders.create'],
   '/inventory': ['inventory.view', 'inventory.update'],
   '/staff': ['staff.view', 'staff.manage'],
   '/customers': '__manager_or_owner__',
@@ -123,5 +145,5 @@ export function canAccessPath(user, pathname) {
   if (userType === 'branch_manager') return true;
 
   const perms = Array.isArray(user.permissions) ? user.permissions : [];
-  return rule.some((p) => perms.includes(p));
+  return perms.includes('*') || rule.some((p) => perms.includes(p));
 }

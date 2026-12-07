@@ -3,8 +3,9 @@ import { AppState, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, 
 import { Ionicons } from '@expo/vector-icons';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BOTTOM_NAV_ITEMS, NAV_GROUPS, canAccessPath } from '../../config/navigation';
+import { NAV_GROUPS, canAccessPath, getBottomNavItems } from '../../config/navigation';
 import { useAuth } from '../../features/auth/AuthProvider';
+import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 import { notificationsApi, settingsApi } from '../../services/api';
 import {
   notifyOrderUpdates,
@@ -32,6 +33,7 @@ export function AppShell({ children }) {
   const insets = useSafeAreaInsets();
   const { user, logout } = useAuth();
   const { colors, isDark, toggleTheme, appearance, applyAppearance } = useTheme();
+  const keyboardHeight = useKeyboardHeight();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [restaurantTitle, setRestaurantTitle] = useState('');
@@ -129,6 +131,9 @@ export function AppShell({ children }) {
       })).filter((group) => group.items.length > 0),
     [user],
   );
+
+  const bottomNavItems = useMemo(() => getBottomNavItems(user), [user]);
+  const canTakeOrder = useMemo(() => canAccessPath(user, '/take-order'), [user]);
 
   const brandIconUrl = resolveAssetUrl(
     appearance?.iconLogoUrl || appearance?.squareLogoUrl || appearance?.logoUrl || '',
@@ -309,6 +314,17 @@ export function AppShell({ children }) {
             <Text numberOfLines={1} style={styles.mobileBrandName}>{restaurantName}</Text>
 
             <View style={styles.mobileTopActions}>
+              {canTakeOrder && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Take Order"
+                  onPress={() => navigateTo('/take-order')}
+                  style={styles.takeOrderTopBtn}
+                >
+                  <Ionicons name="add" size={16} color="#FFFFFF" />
+                  <Text style={styles.takeOrderTopText}>Order</Text>
+                </Pressable>
+              )}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
@@ -330,16 +346,18 @@ export function AppShell({ children }) {
             styles.content,
             isWide ? styles.wideContent : styles.mobileContent,
             width >= 620 && !isWide && styles.tabletContent,
+            keyboardHeight > 0 && { paddingBottom: keyboardHeight + 24 },
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
         >
           {children}
         </ScrollView>
 
-        {!isWide && (
+        {!isWide && keyboardHeight === 0 && (
           <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-            {BOTTOM_NAV_ITEMS.map((item) => renderNavItem(item, { bottom: true }))}
+            {bottomNavItems.map((item) => renderNavItem(item, { bottom: true }))}
           </View>
         )}
       </View>
@@ -516,6 +534,16 @@ function makeStyles(colors) {
     mobileBrandMarkText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
     mobileBrandName: { color: colors.text, fontWeight: '800', fontSize: 15, flex: 1, minWidth: 0 },
     mobileTopActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    takeOrderTopBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 10,
+      height: 32,
+      borderRadius: 10,
+      backgroundColor: colors.accent,
+    },
+    takeOrderTopText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
     mobileAvatar: {
       width: 32,
       height: 32,

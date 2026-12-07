@@ -1,13 +1,15 @@
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 import { useTheme } from '../../theme/ThemeProvider';
 import { radius, spacing } from '../../theme/tokens';
 
 export function AuthShell({ title, subtitle, children }) {
   const { width } = useWindowDimensions();
   const { colors } = useTheme();
+  const keyboardHeight = useKeyboardHeight();
   const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: colors.background }, scroll: { flexGrow: 1, justifyContent: 'center', padding: width < 400 ? 18 : 28 }, card: { width: '100%', maxWidth: 470, alignSelf: 'center', backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 24, padding: width < 400 ? 20 : 28 }, brandRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 28 }, brandMark: { width: 44, height: 44, borderRadius: 15, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' }, brandMarkText: { color: colors.accent, fontSize: 22, fontWeight: '800' }, brandName: { color: colors.text, fontSize: 15, fontWeight: '700' }, title: { color: colors.text, fontSize: 26, lineHeight: 32, fontWeight: '800', letterSpacing: -0.5 }, subtitle: { color: colors.textMuted, fontSize: 13, lineHeight: 20, marginTop: 7, marginBottom: 22 } });
-  return <SafeAreaView style={styles.root} edges={['top', 'bottom']}><ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled"><View style={styles.card}><View style={styles.brandRow}><View style={styles.brandMark}><Text style={styles.brandMarkText}>R</Text></View><Text style={styles.brandName}>Restaurant · Admin</Text></View><Text style={styles.title}>{title}</Text><Text style={styles.subtitle}>{subtitle}</Text>{children}</View></ScrollView></SafeAreaView>;
+  return <SafeAreaView style={styles.root} edges={['top', 'bottom']}><ScrollView contentContainerStyle={[styles.scroll, keyboardHeight > 0 && { paddingBottom: keyboardHeight + 24 }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets><View style={styles.card}><View style={styles.brandRow}><View style={styles.brandMark}><Text style={styles.brandMarkText}>R</Text></View><Text style={styles.brandName}>Restaurant · Admin</Text></View><Text style={styles.title}>{title}</Text><Text style={styles.subtitle}>{subtitle}</Text>{children}</View></ScrollView></SafeAreaView>;
 }
 
 export function FormField({ label, value, onChangeText, placeholder, keyboardType = 'default', secureTextEntry = false, multiline = false, maxLength, autoCapitalize = 'none', autoComplete, editable = true, textContentType }) {
