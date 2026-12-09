@@ -40,6 +40,12 @@ async function getNotificationsModule() {
 }
 
 let handlerConfigured = false;
+let foregroundSoundEnabled = true;
+
+export function setNotificationSoundEnabled(enabled) {
+  foregroundSoundEnabled = enabled !== false;
+}
+
 async function ensureHandler() {
   const Notifications = await getNotificationsModule();
   if (!Notifications || handlerConfigured) return Notifications;
@@ -48,7 +54,7 @@ async function ensureHandler() {
     handleNotification: async () => ({
       shouldShowBanner: true,
       shouldShowList: true,
-      shouldPlaySound: true,
+      shouldPlaySound: foregroundSoundEnabled,
       shouldSetBadge: true,
     }),
   });
@@ -112,7 +118,7 @@ function extractAmountLabel(message = '') {
   return match ? match[0] : '';
 }
 
-export async function showLocalOrderNotification(notification) {
+export async function showLocalOrderNotification(notification, { soundEnabled = true } = {}) {
   const Notifications = await ensureHandler();
   if (!Notifications) return;
 
@@ -126,7 +132,7 @@ export async function showLocalOrderNotification(notification) {
     content: {
       title,
       body: notification?.message || 'Tap to view order details.',
-      sound: true,
+      sound: soundEnabled !== false,
       data: { orderId: notification?.orderId || null, type: notification?.eventType || 'order_created' },
       ...(Platform.OS === 'android' ? { channelId: 'orders' } : {}),
     },

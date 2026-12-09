@@ -26,10 +26,17 @@ export const NAV_GROUPS = [
         activeIcon: 'receipt',
       },
       {
+        path: '/table-status',
+        label: 'Table Status',
+        icon: 'table-furniture',
+        activeIcon: 'table-furniture',
+        iconSet: 'mci',
+      },
+      {
         path: '/table',
-        label: 'Table',
-        icon: 'grid-outline',
-        activeIcon: 'grid',
+        label: 'Table QRs',
+        icon: 'qr-code-outline',
+        activeIcon: 'qr-code',
       },
       {
         path: '/menu',
@@ -78,6 +85,12 @@ export const NAV_GROUPS = [
     label: 'System',
     items: [
       {
+        path: '/support',
+        label: 'Support',
+        icon: 'chatbubble-ellipses-outline',
+        activeIcon: 'chatbubble-ellipses',
+      },
+      {
         path: '/settings',
         label: 'Settings',
         icon: 'settings-outline',
@@ -90,15 +103,15 @@ export const NAV_GROUPS = [
 export const BOTTOM_NAV_ITEMS = [
   { label: 'Orders', path: '/orders', icon: 'receipt-outline', activeIcon: 'receipt' },
   { label: 'Menu', path: '/menu', icon: 'restaurant-outline', activeIcon: 'restaurant' },
-  { label: 'Table', path: '/table', icon: 'grid-outline', activeIcon: 'grid' },
+  { label: 'Tables', path: '/table-status', icon: 'table-furniture', activeIcon: 'table-furniture', iconSet: 'mci' },
   { label: 'Dashboard', path: '/', icon: 'stats-chart-outline', activeIcon: 'stats-chart' },
 ];
 
 export const WAITER_BOTTOM_NAV_ITEMS = [
   { label: 'Take Order', path: '/take-order', icon: 'add-circle-outline', activeIcon: 'add-circle' },
   { label: 'Orders', path: '/orders', icon: 'receipt-outline', activeIcon: 'receipt' },
-  { label: 'Table', path: '/table', icon: 'grid-outline', activeIcon: 'grid' },
-  { label: 'Dashboard', path: '/', icon: 'stats-chart-outline', activeIcon: 'stats-chart' },
+  { label: 'Tables', path: '/table-status', icon: 'table-furniture', activeIcon: 'table-furniture', iconSet: 'mci' },
+  { label: 'QR Codes', path: '/table', icon: 'qr-code-outline', activeIcon: 'qr-code' },
 ];
 
 export function getBottomNavItems(user) {
@@ -115,8 +128,9 @@ export const NAV_ITEMS = NAV_GROUPS.flatMap((group) =>
 
 const ROUTE_PERMISSIONS = {
   '/': null,
-  '/take-order': ['orders.create', 'orders.update_status'],
+  '/take-order': ['orders.create'],
   '/orders': ['orders.view', 'orders.create', 'orders.update_status', 'kitchen.kds'],
+  '/table-status': ['tables.manage', 'orders.view', 'orders.create'],
   '/table': ['tables.manage', 'orders.view', 'orders.create'],
   '/menu': ['menu.view', 'menu.availability', 'orders.view', 'orders.create'],
   '/inventory': ['inventory.view', 'inventory.update'],
@@ -124,6 +138,7 @@ const ROUTE_PERMISSIONS = {
   '/customers': '__manager_or_owner__',
   '/branch-settings': '__manager_or_owner__',
   '/reports': '__manager_or_owner__',
+  '/support': '__manager_or_owner__',
   '/settings': '__owner_only__',
 };
 

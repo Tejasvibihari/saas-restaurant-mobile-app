@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useFloatingBar } from '../../components/layout/app-shell';
 import { PageHeader } from '../../components/page-header';
 import { SectionCard } from '../../components/section-card';
 import { AppModal, DialogButton } from '../../components/ui/AppModal';
 import { Spinner } from '../../components/ui/Spinner';
+import { useAuth } from '../auth/AuthProvider';
 import { ordersApi } from '../../services/api';
 import { notifyOrderUpdates } from '../../services/notifications/order-notifications';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -49,7 +51,17 @@ function formatCurrency(val) {
 
 export function TakeOrderScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const { colors } = useTheme();
+
+  const perms = Array.isArray(user?.permissions) ? user.permissions : [];
+  const canApplyDiscount =
+    user?.userType === 'admin' ||
+    user?.userType === 'branch_manager' ||
+    (!user?.userType && user?.role === 'admin') ||
+    user?.role === 'cashier' ||
+    perms.includes('*') ||
+    perms.includes('billing.collect');
 
   const [branchId, setBranchId] = useState('');
   const [context, setContext] = useState(null);
@@ -63,6 +75,8 @@ export function TakeOrderScreen() {
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerNote, setCustomerNote] = useState('');
+  const [discountType, setDiscountType] = useState('percentage');
+  const [discountValue, setDiscountValue] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
@@ -70,6 +84,7 @@ export function TakeOrderScreen() {
   const [optionVariant, setOptionVariant] = useState('');
   const [optionCustomizations, setOptionCustomizations] = useState({});
   const [optionNotes, setOptionNotes] = useState('');
+  const [cartOpen, setCartOpen] = useState(false);
 
   const loadContext = useCallback(async (targetBranchId = branchId) => {
     setLoading(true);
@@ -116,6 +131,36 @@ export function TakeOrderScreen() {
     () => cart.reduce((sum, entry) => sum + entry.unitPrice * entry.quantity, 0),
     [cart],
   );
+  const totalCartItems = useMemo(
+    () => cart.reduce((sum, entry) => sum + entry.quantity, 0),
+    [cart],
+  );
+  const manualDiscountAmount = useMemo(() => {
+    const val = Number(discountValue) || 0;
+    if (!canApplyDiscount || val <= 0) return 0;
+    return discountType === 'percentage'
+      ? Math.round((cartSubtotal * Math.min(100, val)) / 100)
+      : Math.min(cartSubtotal, val);
+  }, [canApplyDiscount, discountType, discountValue, cartSubtotal]);
+
+  const qtyByItemId = useMemo(() => {
+    const map = new Map();
+    for (const c of cart) {
+      map.set(c.menuItemId, (map.get(c.menuItemId) || 0) + c.quantity);
+    }
+    return map;
+  }, [cart]);
+
+  const decrementDish = useCallback((menuItemId) => {
+    setCart((prev) => {
+      const idx = [...prev].reverse().findIndex((c) => c.menuItemId === menuItemId);
+      if (idx < 0) return prev;
+      const targetIdx = prev.length - 1 - idx;
+      return prev
+        .map((c, i) => (i === targetIdx ? { ...c, quantity: c.quantity - 1 } : c))
+        .filter((c) => c.quantity > 0);
+    });
+  }, []);
 
   const openItemPicker = (item) => {
     const variants = Array.isArray(item.variants) ? item.variants : [];
@@ -225,6 +270,9 @@ export function TakeOrderScreen() {
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
         customerNote: customerNote.trim(),
+        ...(canApplyDiscount && Number(discountValue) > 0
+          ? { discountType, discountValue: Number(discountValue) }
+          : {}),
         items: cart.map((c) => ({
           menuItemId: c.menuItemId,
           variantName: c.variantName,
@@ -234,6 +282,7 @@ export function TakeOrderScreen() {
         })),
       });
       notifyOrderUpdates();
+      setCartOpen(false);
       router.navigate('/orders');
     } catch (err) {
       setSubmitError(err?.message || "Couldn't place order.");
@@ -243,6 +292,39 @@ export function TakeOrderScreen() {
   };
 
   const styles = makeStyles(colors);
+
+  const renderFloatingCartBar = useMemo(() => {
+    if (!selectedTable || totalCartItems === 0) return null;
+    const bar = () => (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="View order cart"
+        onPress={() => setCartOpen(true)}
+        style={styles.floatingBar}
+      >
+        <View style={styles.floatingLeft}>
+          <View style={styles.floatingBadge}>
+            <Text style={styles.floatingBadgeText}>{totalCartItems}</Text>
+          </View>
+          <View>
+            <Text style={styles.floatingTitle}>
+              {totalCartItems} {totalCartItems === 1 ? 'item' : 'items'} added · {formatCurrency(cartSubtotal)}
+            </Text>
+            <Text style={styles.floatingSub}>
+              Table {selectedTable.tableNumber} · Tap to view cart &amp; place order
+            </Text>
+          </View>
+        </View>
+        <View style={styles.floatingAction}>
+          <Text style={styles.floatingActionText}>View Cart</Text>
+          <Ionicons name="chevron-forward" size={16} color="#FFFFFF" />
+        </View>
+      </Pressable>
+    );
+    return bar;
+  }, [selectedTable, totalCartItems, cartSubtotal, styles]);
+
+  useFloatingBar(renderFloatingCartBar);
 
   return (
     <View>
@@ -425,6 +507,7 @@ export function TakeOrderScreen() {
             {filteredItems.map((item) => {
               const price = getDisplayPrice(item);
               const imgUri = resolveMediaUrl(item.imageUrl);
+              const dishQty = qtyByItemId.get(item.id) || 0;
               return (
                 <View key={item.id} style={styles.dishCard}>
                   {imgUri ? (
@@ -449,75 +532,172 @@ export function TakeOrderScreen() {
                       )}
                     </View>
                   </View>
-                  <Pressable onPress={() => openItemPicker(item)} style={styles.addBtn}>
-                    <Text style={styles.addBtnText}>+ Add</Text>
-                  </Pressable>
+                  {dishQty > 0 ? (
+                    <View style={styles.dishStepper}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Decrease ${item.name}`}
+                        onPress={() => decrementDish(item.id)}
+                        style={styles.dishStepBtn}
+                      >
+                        <Text style={styles.dishStepText}>-</Text>
+                      </Pressable>
+                      <Text style={styles.dishQtyText}>{dishQty}</Text>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Increase ${item.name}`}
+                        onPress={() => openItemPicker(item)}
+                        style={styles.dishStepBtn}
+                      >
+                        <Text style={styles.dishStepText}>+</Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <Pressable onPress={() => openItemPicker(item)} style={styles.addBtn}>
+                      <Text style={styles.addBtnText}>+ Add</Text>
+                    </Pressable>
+                  )}
                 </View>
               );
             })}
           </View>
+        </View>
+      )}
 
-          {/* Order Cart & Optional Guest Info */}
-          <SectionCard title={`Table ${selectedTable.tableNumber} Order (${cart.reduce((s, c) => s + c.quantity, 0)} items)`}>
-            <View style={styles.cartFields}>
-              <Text style={styles.optionalHeading}>Guest Details (Optional)</Text>
-              <TextInput
-                value={customerName}
-                onChangeText={setCustomerName}
-                placeholder="Customer name (optional)"
-                placeholderTextColor={colors.textMuted}
-                style={styles.input}
-              />
-              <TextInput
-                value={customerPhone}
-                onChangeText={setCustomerPhone}
-                placeholder="Mobile number (optional)"
-                placeholderTextColor={colors.textMuted}
-                keyboardType="phone-pad"
-                style={styles.input}
-              />
-              <TextInput
-                value={customerNote}
-                onChangeText={setCustomerNote}
-                placeholder="Kitchen note (optional)"
-                placeholderTextColor={colors.textMuted}
-                style={styles.input}
-              />
+      {/* Floating Cart Modal */}
+      <Modal
+        visible={cartOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setCartOpen(false)}
+      >
+        <View style={styles.cartModalOverlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setCartOpen(false)} />
+          <View style={styles.cartModalCard}>
+            <View style={styles.cartModalHeader}>
+              <View>
+                <Text style={styles.cartModalTitle}>
+                  Table {selectedTable?.tableNumber} Order
+                </Text>
+                <Text style={styles.cartModalSub}>
+                  {selectedTable?.activeOrder
+                    ? `Adding to ${selectedTable.activeOrder.orderNumber}`
+                    : `${totalCartItems} ${totalCartItems === 1 ? 'item' : 'items'} in cart`}
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close cart"
+                onPress={() => setCartOpen(false)}
+                style={styles.closeCartBtn}
+              >
+                <Ionicons name="close" size={20} color={colors.text} />
+              </Pressable>
             </View>
 
-            {cart.length === 0 ? (
-              <Text style={styles.emptyText}>Tap + Add on dishes above to build this order.</Text>
-            ) : (
-              <View style={styles.cartList}>
-                {cart.map((c) => (
-                  <View key={c.key} style={styles.cartRow}>
-                    <View style={styles.cartCopy}>
-                      <Text numberOfLines={1} style={styles.cartTitle}>
-                        {c.name}
-                        {c.variantName ? ` (${c.variantName})` : ''}
-                      </Text>
-                      <Text style={styles.cartSub}>{formatCurrency(c.unitPrice)} each</Text>
-                    </View>
-                    <View style={styles.stepper}>
-                      <Pressable onPress={() => updateCartQty(c.key, -1)} style={styles.stepBtn}>
-                        <Text style={styles.stepText}>-</Text>
-                      </Pressable>
-                      <Text style={styles.qtyText}>{c.quantity}</Text>
-                      <Pressable onPress={() => updateCartQty(c.key, 1)} style={styles.stepBtn}>
-                        <Text style={styles.stepText}>+</Text>
-                      </Pressable>
-                    </View>
-                  </View>
-                ))}
+            <ScrollView style={styles.cartModalScroll} keyboardShouldPersistTaps="handled">
+              <View style={styles.cartFields}>
+                <Text style={styles.optionalHeading}>Guest Details (Optional)</Text>
+                <TextInput
+                  value={customerName}
+                  onChangeText={setCustomerName}
+                  placeholder="Customer name (optional)"
+                  placeholderTextColor={colors.textMuted}
+                  style={styles.input}
+                />
+                <TextInput
+                  value={customerPhone}
+                  onChangeText={setCustomerPhone}
+                  placeholder="Mobile number (optional)"
+                  placeholderTextColor={colors.textMuted}
+                  keyboardType="phone-pad"
+                  style={styles.input}
+                />
+                <TextInput
+                  value={customerNote}
+                  onChangeText={setCustomerNote}
+                  placeholder="Kitchen note (optional)"
+                  placeholderTextColor={colors.textMuted}
+                  style={styles.input}
+                />
               </View>
-            )}
+
+              {canApplyDiscount && (
+                <View style={styles.cartFields}>
+                  <Text style={styles.optionalHeading}>Manual Discount (Optional)</Text>
+                  <View style={styles.optionWrap}>
+                    <Pressable
+                      onPress={() => setDiscountType('percentage')}
+                      style={[styles.chip, discountType === 'percentage' && styles.chipActive, { flex: 1, alignItems: 'center' }]}
+                    >
+                      <Text style={[styles.chipText, discountType === 'percentage' && styles.chipTextActive]}>
+                        % Percent
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => setDiscountType('flat')}
+                      style={[styles.chip, discountType === 'flat' && styles.chipActive, { flex: 1, alignItems: 'center' }]}
+                    >
+                      <Text style={[styles.chipText, discountType === 'flat' && styles.chipTextActive]}>
+                        ₹ Flat
+                      </Text>
+                    </Pressable>
+                  </View>
+                  <TextInput
+                    value={discountValue}
+                    onChangeText={setDiscountValue}
+                    placeholder={discountType === 'percentage' ? 'Discount %' : 'Discount ₹'}
+                    placeholderTextColor={colors.textMuted}
+                    keyboardType="decimal-pad"
+                    style={styles.input}
+                  />
+                </View>
+              )}
+
+              {cart.length === 0 ? (
+                <Text style={styles.emptyText}>No items in cart.</Text>
+              ) : (
+                <View style={styles.cartList}>
+                  {cart.map((c) => (
+                    <View key={c.key} style={styles.cartRow}>
+                      <View style={styles.cartCopy}>
+                        <Text numberOfLines={1} style={styles.cartTitle}>
+                          {c.name}
+                          {c.variantName ? ` (${c.variantName})` : ''}
+                        </Text>
+                        <Text style={styles.cartSub}>{formatCurrency(c.unitPrice)} each</Text>
+                      </View>
+                      <View style={styles.stepper}>
+                        <Pressable onPress={() => updateCartQty(c.key, -1)} style={styles.stepBtn}>
+                          <Text style={styles.stepText}>-</Text>
+                        </Pressable>
+                        <Text style={styles.qtyText}>{c.quantity}</Text>
+                        <Pressable onPress={() => updateCartQty(c.key, 1)} style={styles.stepBtn}>
+                          <Text style={styles.stepText}>+</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </ScrollView>
 
             {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
 
             <View style={styles.cartFooter}>
+              {manualDiscountAmount > 0 && (
+                <View style={styles.subtotalRow}>
+                  <Text style={[styles.subtotalLabel, { color: colors.success }]}>Manual Discount</Text>
+                  <Text style={[styles.subtotalValue, { color: colors.success, fontSize: 13 }]}>
+                    -{formatCurrency(manualDiscountAmount)}
+                  </Text>
+                </View>
+              )}
               <View style={styles.subtotalRow}>
                 <Text style={styles.subtotalLabel}>Items Subtotal</Text>
-                <Text style={styles.subtotalValue}>{formatCurrency(cartSubtotal)}</Text>
+                <Text style={styles.subtotalValue}>
+                  {formatCurrency(Math.max(0, cartSubtotal - manualDiscountAmount))}
+                </Text>
               </View>
               <Pressable
                 disabled={cart.length === 0 || submitting}
@@ -527,15 +707,15 @@ export function TakeOrderScreen() {
                 <Text style={styles.placeBtnText}>
                   {submitting
                     ? 'Placing Order…'
-                    : selectedTable.activeOrder
+                    : selectedTable?.activeOrder
                       ? 'Add Items to Order'
                       : 'Place Order'}
                 </Text>
               </Pressable>
             </View>
-          </SectionCard>
+          </View>
         </View>
-      )}
+      </Modal>
 
       {/* Variant / Customization Modal */}
       <AppModal
@@ -735,6 +915,90 @@ function makeStyles(colors) {
       backgroundColor: colors.accent,
     },
     addBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
+    dishStepper: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.accent,
+      backgroundColor: colors.accentSoft,
+      paddingHorizontal: 6,
+      paddingVertical: 4,
+    },
+    dishStepBtn: {
+      width: 26,
+      height: 26,
+      borderRadius: 7,
+      backgroundColor: colors.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    dishStepText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', lineHeight: 18 },
+    dishQtyText: { color: colors.accent, fontSize: 13, fontWeight: '800', minWidth: 18, textAlign: 'center' },
+    floatingBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+      backgroundColor: colors.accent,
+      borderRadius: radius.md,
+      paddingHorizontal: 14,
+      paddingVertical: 11,
+      shadowColor: '#000',
+      shadowOpacity: 0.22,
+      shadowRadius: 8,
+      elevation: 5,
+    },
+    floatingLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
+    floatingBadge: {
+      minWidth: 28,
+      height: 28,
+      borderRadius: 9,
+      backgroundColor: 'rgba(255,255,255,0.22)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 6,
+    },
+    floatingBadgeText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+    floatingTitle: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+    floatingSub: { color: 'rgba(255,255,255,0.85)', fontSize: 11, marginTop: 1 },
+    floatingAction: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+    floatingActionText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
+    cartModalOverlay: {
+      flex: 1,
+      justifyContent: 'flex-end',
+      backgroundColor: colors.overlay,
+    },
+    cartModalCard: {
+      maxHeight: '85%',
+      backgroundColor: colors.elevated,
+      borderTopLeftRadius: radius.lg,
+      borderTopRightRadius: radius.lg,
+      borderTopWidth: 1,
+      borderColor: colors.border,
+      padding: 18,
+    },
+    cartModalHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingBottom: 12,
+      marginBottom: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    cartModalTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
+    cartModalSub: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
+    closeCartBtn: {
+      width: 34,
+      height: 34,
+      borderRadius: 10,
+      backgroundColor: colors.surfaceMuted,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    cartModalScroll: { maxHeight: 360 },
     cartFields: { gap: 8, marginBottom: 12 },
     optionalHeading: { color: colors.textMuted, fontSize: 11, fontWeight: '700', textTransform: 'uppercase' },
     input: {

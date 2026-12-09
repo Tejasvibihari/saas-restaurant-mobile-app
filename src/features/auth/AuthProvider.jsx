@@ -50,6 +50,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = useCallback(async (credentials) => acceptSession(await authApi.login(credentials)), [acceptSession]);
+  const verifyLoginEmail = useCallback(async (credentials) => acceptSession(await authApi.verifyEmail(credentials)), [acceptSession]);
   const staffLogin = useCallback(async (credentials) => acceptSession(await authApi.staffLogin(credentials)), [acceptSession]);
   const loginWithGoogle = useCallback(async (idToken) => acceptSession(await authApi.google({ idToken })), [acceptSession]);
   const completeSignup = useCallback(async (credentials) => acceptSession(await authApi.completeSignup(credentials)), [acceptSession]);
@@ -63,7 +64,7 @@ export function AuthProvider({ children }) {
     expireSession();
   }, [expireSession]);
 
-  const value = useMemo(() => ({ user, status, login, staffLogin, loginWithGoogle, completeSignup, applyUser, logout, refresh }), [user, status, login, staffLogin, loginWithGoogle, completeSignup, applyUser, logout, refresh]);
+  const value = useMemo(() => ({ user, status, login, verifyLoginEmail, staffLogin, loginWithGoogle, completeSignup, applyUser, logout, refresh }), [user, status, login, verifyLoginEmail, staffLogin, loginWithGoogle, completeSignup, applyUser, logout, refresh]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

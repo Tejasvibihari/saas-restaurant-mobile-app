@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NAV_GROUPS, canAccessPath, getBottomNavItems } from '../../config/navigation';
@@ -9,6 +9,7 @@ import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 import { notificationsApi, settingsApi } from '../../services/api';
 import {
   notifyOrderUpdates,
+  setNotificationSoundEnabled,
   setupOrderNotifications,
   showLocalOrderNotification,
 } from '../../services/notifications/order-notifications';
@@ -16,6 +17,16 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { radius, spacing } from '../../theme/tokens';
 
 const BASE_URL = (process.env.EXPO_PUBLIC_API_URL || '').replace(/\/$/, '');
+const FloatingBarContext = createContext(null);
+
+export function useFloatingBar(renderBar) {
+  const setFloatingBar = useContext(FloatingBarContext);
+  useEffect(() => {
+    if (!setFloatingBar) return undefined;
+    setFloatingBar(() => renderBar);
+    return () => setFloatingBar(null);
+  }, [setFloatingBar, renderBar]);
+}
 
 function resolveAssetUrl(raw) {
   if (typeof raw !== 'string' || !raw.trim()) return '';
@@ -37,6 +48,8 @@ export function AppShell({ children }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [restaurantTitle, setRestaurantTitle] = useState('');
+  const [floatingBar, setFloatingBar] = useState(null);
+  const [notifPrefs, setNotifPrefs] = useState({ pushEnabled: true, soundEnabled: true });
 
   const syncSettings = useCallback(() => {
     if (!user) return undefined;
@@ -51,6 +64,12 @@ export function AppShell({ children }) {
         if (data?.restaurant?.name) {
           setRestaurantTitle(data.restaurant.name);
         }
+        const n = data?.settings?.notifications ?? {};
+        const p = data?.platformChannels ?? {};
+        const pushEnabled = n.pushEnabled !== false && p.pushEnabled !== false;
+        const soundEnabled = n.soundEnabled !== false && p.soundEnabled !== false;
+        setNotificationSoundEnabled(soundEnabled);
+        setNotifPrefs({ pushEnabled, soundEnabled });
       })
       .catch(() => {});
     return () => {
@@ -85,10 +104,12 @@ export function AppShell({ children }) {
     let cancelled = false;
     let cleanupNotifications = () => {};
 
-    setupOrderNotifications(router).then((cleanup) => {
-      if (cancelled) cleanup?.();
-      else cleanupNotifications = cleanup;
-    });
+    if (notifPrefs.pushEnabled) {
+      setupOrderNotifications(router).then((cleanup) => {
+        if (cancelled) cleanup?.();
+        else cleanupNotifications = cleanup;
+      });
+    }
 
     const pollNotifications = async () => {
       try {
@@ -103,9 +124,17 @@ export function AppShell({ children }) {
         if (fresh.length > 0) {
           fresh.forEach((n) => seenNotificationIds.current.add(n.id));
           notifyOrderUpdates();
-          for (const n of fresh) {
-            if (n.eventType === 'order_created' || n.eventType === 'order_updated' || n.eventType === 'payment_submitted') {
-              showLocalOrderNotification(n);
+          if (notifPrefs.pushEnabled) {
+            for (const n of fresh) {
+              if (
+                n.eventType === 'order_created' ||
+                n.eventType === 'order_updated' ||
+                n.eventType === 'order_cancelled' ||
+                n.eventType === 'payment_submitted' ||
+                n.eventType === 'support_reply'
+              ) {
+                showLocalOrderNotification(n, { soundEnabled: notifPrefs.soundEnabled });
+              }
             }
           }
         }
@@ -121,7 +150,7 @@ export function AppShell({ children }) {
       clearInterval(timer);
       cleanupNotifications?.();
     };
-  }, [user, canReceiveOrderUpdates, router]);
+  }, [user, canReceiveOrderUpdates, router, notifPrefs.pushEnabled, notifPrefs.soundEnabled]);
 
   const visibleGroups = useMemo(
     () =>
@@ -160,6 +189,7 @@ export function AppShell({ children }) {
     const active = item.path === '/' ? pathname === '/' : pathname === item.path || pathname.startsWith(`${item.path}/`);
     const iconName = active ? item.activeIcon : item.icon;
     const iconColor = active ? colors.accent : colors.textMuted;
+    const IconComponent = item.iconSet === 'mci' ? MaterialCommunityIcons : Ionicons;
 
     if (bottom) {
       return (
@@ -172,7 +202,7 @@ export function AppShell({ children }) {
           style={styles.bottomItem}
         >
           <View style={[styles.bottomIconWrap, active && styles.bottomIconWrapActive]}>
-            <Ionicons name={iconName} size={20} color={iconColor} />
+            <IconComponent name={iconName} size={20} color={iconColor} />
           </View>
           <Text numberOfLines={1} style={[styles.bottomLabel, active && styles.navTextActive]}>
             {item.label}
@@ -191,7 +221,7 @@ export function AppShell({ children }) {
           onPress={() => navigateTo(item.path)}
           style={[styles.navItem, active && styles.navItemActive, isCollapsed && styles.navItemCollapsed]}
         >
-          <Ionicons name={iconName} size={19} color={iconColor} style={styles.navIcon} />
+          <IconComponent name={iconName} size={19} color={iconColor} style={styles.navIcon} />
           {!isCollapsed && (
             <Text numberOfLines={1} style={[styles.navLabel, active && styles.navTextActive]}>
               {item.label}
@@ -347,13 +377,20 @@ export function AppShell({ children }) {
             isWide ? styles.wideContent : styles.mobileContent,
             width >= 620 && !isWide && styles.tabletContent,
             keyboardHeight > 0 && { paddingBottom: keyboardHeight + 24 },
+            floatingBar && keyboardHeight === 0 && { paddingBottom: 88 },
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
         >
-          {children}
+          <FloatingBarContext.Provider value={setFloatingBar}>
+            {children}
+          </FloatingBarContext.Provider>
         </ScrollView>
+
+        {floatingBar && keyboardHeight === 0 ? (
+          <View style={styles.floatingWrap}>{floatingBar()}</View>
+        ) : null}
 
         {!isWide && keyboardHeight === 0 && (
           <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
@@ -566,6 +603,12 @@ function makeStyles(colors) {
     bottomIconWrap: { paddingHorizontal: 14, paddingVertical: 4, borderRadius: 999 },
     bottomIconWrapActive: { backgroundColor: colors.accentSoft },
     bottomLabel: { color: colors.textMuted, fontSize: 11, fontWeight: '600' },
+    floatingWrap: {
+      paddingHorizontal: 14,
+      paddingTop: 8,
+      paddingBottom: 8,
+      backgroundColor: 'transparent',
+    },
     drawerOverlay: { flex: 1, flexDirection: 'row', backgroundColor: colors.overlay },
     drawerPanel: {
       width: 280,

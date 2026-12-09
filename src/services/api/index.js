@@ -31,7 +31,11 @@ export async function apiRequest(path, { method = 'GET', body, auth = true } = {
       await setAuthToken('');
       unauthorizedHandler?.();
     }
-    throw new Error(typeof data?.message === 'string' ? data.message : `Request failed (${response.status}).`);
+    const err = new Error(typeof data?.message === 'string' ? data.message : `Request failed (${response.status}).`);
+    err.status = response.status;
+    err.code = data?.code;
+    err.data = data;
+    throw err;
   }
   if (data?.token && path.includes('/auth/')) await setAuthToken(data.token);
   if (path.endsWith('/auth/logout')) await setAuthToken('');
@@ -41,11 +45,19 @@ export async function apiRequest(path, { method = 'GET', body, auth = true } = {
 const get = (path) => apiRequest(path);
 const post = (path, body, options) => apiRequest(path, { method: 'POST', body, ...options });
 const patch = (path, body) => apiRequest(path, { method: 'PATCH', body });
+const del = (path, body) => apiRequest(path, { method: 'DELETE', body });
 
 export const authApi = {
   me: () => get('/api/v1/admin/auth/me'),
   login: (body) => post('/api/v1/admin/auth/login', body, { auth: false }),
+  verifyEmail: (body) => post('/api/v1/admin/auth/verify-email', body, { auth: false }),
+  resendVerification: (body) => post('/api/v1/admin/auth/resend-verification', body, { auth: false }),
+  forgotPassword: (body) => post('/api/v1/admin/auth/forgot-password', body, { auth: false }),
+  resetPassword: (body) => post('/api/v1/admin/auth/reset-password', body, { auth: false }),
   staffLogin: (body) => post('/api/v1/admin/auth/staff-login', body, { auth: false }),
+  staffForgotPin: (body) => post('/api/v1/admin/auth/staff-forgot-pin', body, { auth: false }),
+  staffResetPin: (body) => post('/api/v1/admin/auth/staff-reset-pin', body, { auth: false }),
+  changePin: (body) => patch('/api/v1/admin/auth/change-pin', body),
   logout: () => post('/api/v1/admin/auth/logout', {}),
   requestSignupOtp: (body) => post('/api/v1/admin/auth/signup/otp', body, { auth: false }),
   verifySignupOtp: (body) => post('/api/v1/admin/auth/signup/verify', body, { auth: false }),
@@ -80,6 +92,7 @@ export const ordersApi = {
   createManual: (body) => post('/api/v1/admin/orders/manual', body),
   updateStatus: (id, body) => patch(`/api/v1/admin/orders/${id}/status`, body),
   verifyPayment: (id, action) => patch(`/api/v1/admin/orders/${id}/verify-payment`, { action }),
+  applyDiscount: (id, body) => patch(`/api/v1/admin/orders/${id}/discount`, body),
   platformFeatures: () => apiRequest('/api/v1/public/menu/platform-features', { auth: false }),
 };
 
@@ -87,9 +100,33 @@ export const tablesApi = {
   getOverview: () => get('/api/v1/admin/tables'),
 };
 
+export const menuApi = {
+  branches: () => get('/api/v1/admin/staff/branches'),
+  categories: (branchId) => {
+    const qs = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
+    return get(`/api/v1/admin/menu/categories${qs}`);
+  },
+  createCategory: (body) => post('/api/v1/admin/menu/categories', body),
+  updateCategory: (id, body) => patch(`/api/v1/admin/menu/categories/${id}`, body),
+  deleteCategory: (id) => del(`/api/v1/admin/menu/categories/${id}`),
+  items: (branchId) => {
+    const qs = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
+    return get(`/api/v1/admin/menu/items${qs}`);
+  },
+  createItem: (body) => post('/api/v1/admin/menu/items', body),
+  updateItem: (id, body) => patch(`/api/v1/admin/menu/items/${id}`, body),
+  deleteItem: (id) => del(`/api/v1/admin/menu/items/${id}`),
+};
+
 export const notificationsApi = {
   list: () => get('/api/v1/admin/notifications'),
   registerPushToken: (body) => post('/api/v1/admin/notifications/push-token', body),
+};
+
+export const supportApi = {
+  get: () => get('/api/v1/admin/support'),
+  sendMessage: (text) => post('/api/v1/admin/support/messages', { text }),
+  markRead: () => patch('/api/v1/admin/support/read', {}),
 };
 
 export const onboardingApi = {

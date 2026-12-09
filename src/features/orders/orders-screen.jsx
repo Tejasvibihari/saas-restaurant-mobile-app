@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { PageHeader } from '../../components/page-header';
@@ -73,6 +73,11 @@ export function OrdersScreen() {
     perms.includes('*') ||
     perms.includes('billing.collect') ||
     perms.includes('orders.update_status');
+  const canApplyDiscount =
+    isOwnerOrManager ||
+    user?.role === 'cashier' ||
+    perms.includes('*') ||
+    perms.includes('billing.collect');
   const [branches, setBranches] = useState([]);
   const [selectedBranchId, setSelectedBranchId] = useState('');
   const [statusFilter, setStatusFilter] = useState('active');
@@ -85,6 +90,10 @@ export function OrdersScreen() {
   const [previewOrder, setPreviewOrder] = useState(null);
   const [invoiceOrder, setInvoiceOrder] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
+  const [discountOrder, setDiscountOrder] = useState(null);
+  const [discountType, setDiscountType] = useState('percentage');
+  const [discountValue, setDiscountValue] = useState('');
+  const [discountError, setDiscountError] = useState('');
 
   useEffect(() => {
     ordersApi
@@ -163,6 +172,34 @@ export function OrdersScreen() {
       loadOrders();
     } catch (err) {
       setActionError(err?.message || 'Failed to update payment status.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const openDiscountModal = (order) => {
+    setDiscountOrder(order);
+    setDiscountType(order.manualDiscountType || 'percentage');
+    setDiscountValue(order.manualDiscountValue > 0 ? String(order.manualDiscountValue) : '');
+    setDiscountError('');
+  };
+
+  const handleApplyDiscount = async () => {
+    if (!discountOrder) return;
+    setBusyId(discountOrder.id);
+    setDiscountError('');
+    try {
+      const res = await ordersApi.applyDiscount(discountOrder.id, {
+        discountType,
+        discountValue: Number(discountValue) || 0,
+      });
+      if (res?.order) {
+        setOrders((prev) => prev.map((o) => (o.id === discountOrder.id ? res.order : o)));
+      }
+      setDiscountOrder(null);
+      loadOrders();
+    } catch (err) {
+      setDiscountError(err?.message || 'Failed to apply discount.');
     } finally {
       setBusyId(null);
     }
@@ -361,7 +398,8 @@ export function OrdersScreen() {
                     </View>
                   ))}
 
-                  {(order.taxAmount > 0 ||
+                  {(order.discountAmount > 0 ||
+                    order.taxAmount > 0 ||
                     order.serviceChargeAmount > 0 ||
                     order.deliveryCharge > 0) && (
                     <View style={styles.breakdown}>
@@ -369,6 +407,21 @@ export function OrdersScreen() {
                         <Text style={styles.breakdownLabel}>Subtotal</Text>
                         <Text style={styles.breakdownLabel}>{formatCurrency(order.subtotal)}</Text>
                       </View>
+                      {order.discountAmount > 0 && (
+                        <View style={styles.breakdownRow}>
+                          <Text style={[styles.breakdownLabel, { color: colors.success, fontWeight: '700' }]}>
+                            Discount
+                            {order.couponCode
+                              ? ` (${order.couponCode})`
+                              : order.manualDiscountType === 'percentage'
+                                ? ` (${order.manualDiscountValue}%)`
+                                : ''}
+                          </Text>
+                          <Text style={[styles.breakdownLabel, { color: colors.success, fontWeight: '700' }]}>
+                            -{formatCurrency(order.discountAmount)}
+                          </Text>
+                        </View>
+                      )}
                       {order.taxAmount > 0 && (
                         <View style={styles.breakdownRow}>
                           <Text style={styles.breakdownLabel}>
@@ -454,6 +507,19 @@ export function OrdersScreen() {
                           </Text>
                         </Pressable>
                       )}
+                      {canApplyDiscount &&
+                        order.status !== 'cancelled' &&
+                        order.status !== 'completed' && (
+                          <Pressable
+                            disabled={isBusy}
+                            onPress={() => openDiscountModal(order)}
+                            style={styles.secondaryBtn}
+                          >
+                            <Text style={styles.secondaryBtnText}>
+                              {order.discountAmount > 0 ? 'Edit Discount' : 'Discount'}
+                            </Text>
+                          </Pressable>
+                        )}
                       {order.status !== 'cancelled' && order.status !== 'completed' && (
                         <Pressable
                           disabled={isBusy}
@@ -575,6 +641,49 @@ export function OrdersScreen() {
           if (target) handleStatusChange(target, 'cancelled');
         }}
       />
+
+      {/* Manual Discount Modal */}
+      <AppModal
+        visible={Boolean(discountOrder)}
+        onClose={() => setDiscountOrder(null)}
+        title={`Discount — ${discountOrder?.orderNumber || ''}`}
+        actions={
+          <>
+            <DialogButton title="Cancel" variant="secondary" onPress={() => setDiscountOrder(null)} />
+            <DialogButton title="Apply" onPress={handleApplyDiscount} />
+          </>
+        }
+      >
+        <View style={{ gap: 12 }}>
+          <View style={styles.discountTypeRow}>
+            <Pressable
+              onPress={() => setDiscountType('percentage')}
+              style={[styles.chip, discountType === 'percentage' && styles.chipActive, { flex: 1, alignItems: 'center' }]}
+            >
+              <Text style={[styles.chipText, discountType === 'percentage' && styles.chipTextActive]}>
+                Percentage (%)
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setDiscountType('flat')}
+              style={[styles.chip, discountType === 'flat' && styles.chipActive, { flex: 1, alignItems: 'center' }]}
+            >
+              <Text style={[styles.chipText, discountType === 'flat' && styles.chipTextActive]}>
+                Flat (₹)
+              </Text>
+            </Pressable>
+          </View>
+          <TextInput
+            value={discountValue}
+            onChangeText={setDiscountValue}
+            placeholder={discountType === 'percentage' ? 'Enter % (0 to remove)' : 'Enter ₹ (0 to remove)'}
+            placeholderTextColor={colors.textMuted}
+            keyboardType="decimal-pad"
+            style={styles.discountInput}
+          />
+          {discountError ? <Text style={styles.errorBannerText}>{discountError}</Text> : null}
+        </View>
+      </AppModal>
     </View>
   );
 }
@@ -742,5 +851,16 @@ function makeStyles(colors) {
     receiptText: { color: '#111111', fontSize: 11, fontFamily: 'monospace', flexShrink: 1 },
     receiptTotal: { color: '#000000', fontSize: 13, fontWeight: '800', fontFamily: 'monospace' },
     receiptFooter: { color: '#444444', fontSize: 10, fontFamily: 'monospace', textAlign: 'center', marginTop: 8 },
+    discountTypeRow: { flexDirection: 'row', gap: 8 },
+    discountInput: {
+      height: 42,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceMuted,
+      paddingHorizontal: 12,
+      color: colors.text,
+      fontSize: 13,
+    },
   });
 }
