@@ -25,7 +25,7 @@ const NEXT_STATUS = {
   placed: { next: 'preparing', label: 'Start Preparing' },
   preparing: { next: 'ready', label: 'Mark Ready' },
   ready: { next: 'served', label: 'Mark Served' },
-  served: { next: 'completed', label: 'Complete & Close' },
+  served: { next: 'completed', label: 'Bill Settle' },
 };
 
 const BASE_URL = (process.env.EXPO_PUBLIC_API_URL || '').replace(/\/$/, '');
@@ -478,7 +478,7 @@ export function OrdersScreen() {
                         style={[styles.primaryBtn, isBusy && styles.btnDisabled]}
                       >
                         <Text style={styles.primaryBtnText}>
-                          {isBusy ? 'Saving…' : 'Confirm Paid'}
+                          {isBusy ? 'Saving…' : 'Bill Settle'}
                         </Text>
                       </Pressable>
                       <Pressable

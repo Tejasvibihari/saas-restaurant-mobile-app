@@ -129,6 +129,40 @@ export const supportApi = {
   markRead: () => patch('/api/v1/admin/support/read', {}),
 };
 
+export const inventoryApi = {
+  overview: ({ branchId, search, category, lowStockOnly } = {}) => {
+    const params = new URLSearchParams();
+    if (branchId) params.set('branchId', branchId);
+    if (search) params.set('search', search);
+    if (category && category !== 'all') params.set('category', category);
+    if (lowStockOnly) params.set('lowStockOnly', 'true');
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return get(`/api/v1/admin/inventory${qs}`);
+  },
+  transactions: (branchId) => {
+    const qs = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
+    return get(`/api/v1/admin/inventory/transactions${qs}`);
+  },
+  createItem: (body) => post('/api/v1/admin/inventory', body),
+  updateItem: (id, body) => patch(`/api/v1/admin/inventory/${id}`, body),
+  adjustItem: (id, body) => post(`/api/v1/admin/inventory/${id}/adjust`, body),
+  deleteItem: (id) => del(`/api/v1/admin/inventory/${id}`),
+  expenses: (branchId) => {
+    const qs = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
+    return get(`/api/v1/admin/inventory/expenses${qs}`);
+  },
+  createExpense: (body) => post('/api/v1/admin/inventory/expenses', body),
+  settleExpense: (id) => patch(`/api/v1/admin/inventory/expenses/${id}/settle`, {}),
+  deleteExpense: (id) => del(`/api/v1/admin/inventory/expenses/${id}`),
+};
+
+export const couponsApi = {
+  list: () => get('/api/v1/admin/coupons'),
+  create: (body) => post('/api/v1/admin/coupons', body),
+  update: (id, body) => patch(`/api/v1/admin/coupons/${id}`, body),
+  remove: (id) => del(`/api/v1/admin/coupons/${id}`),
+};
+
 export const onboardingApi = {
   getState: () => get('/api/v1/admin/onboarding'),
   saveRestaurant: (body) => patch('/api/v1/admin/onboarding/restaurant', body),

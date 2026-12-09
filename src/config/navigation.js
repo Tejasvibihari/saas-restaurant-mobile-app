@@ -68,6 +68,12 @@ export const NAV_GROUPS = [
         activeIcon: 'person-circle',
       },
       {
+        path: '/coupons',
+        label: 'Coupons',
+        icon: 'pricetag-outline',
+        activeIcon: 'pricetag',
+      },
+      {
         path: '/branch-settings',
         label: 'Branch Settings',
         icon: 'color-palette-outline',
@@ -136,6 +142,7 @@ const ROUTE_PERMISSIONS = {
   '/inventory': ['inventory.view', 'inventory.update'],
   '/staff': ['staff.view', 'staff.manage'],
   '/customers': '__manager_or_owner__',
+  '/coupons': '__manager_or_owner__',
   '/branch-settings': '__manager_or_owner__',
   '/reports': '__manager_or_owner__',
   '/support': '__manager_or_owner__',

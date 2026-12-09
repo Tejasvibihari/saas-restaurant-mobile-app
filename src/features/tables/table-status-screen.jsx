@@ -23,6 +23,16 @@ export function TableStatusScreen() {
   const { user } = useAuth();
   const { colors } = useTheme();
   const canTakeOrder = canAccessPath(user, '/take-order');
+  const perms = Array.isArray(user?.permissions) ? user.permissions : [];
+  const canSettleBill =
+    user?.userType === 'admin' ||
+    user?.userType === 'branch_manager' ||
+    (!user?.userType && user?.role === 'admin') ||
+    perms.includes('*') ||
+    perms.includes('billing.collect') ||
+    perms.includes('orders.update_status');
+  const [settling, setSettling] = useState(false);
+  const [settleError, setSettleError] = useState('');
 
   const [branchId, setBranchId] = useState('');
   const [context, setContext] = useState(null);
@@ -213,6 +223,28 @@ export function TableStatusScreen() {
         actions={
           <>
             <DialogButton title="Close" variant="secondary" onPress={() => setSelectedTable(null)} />
+            {canSettleBill && selectedTable?.activeOrder?.id && (
+              <DialogButton
+                title={settling ? 'Settling…' : 'Bill Settle'}
+                onPress={async () => {
+                  const ord = selectedTable.activeOrder;
+                  setSettling(true);
+                  try {
+                    setSettleError('');
+                    await ordersApi.updateStatus(ord.id, {
+                      status: 'completed',
+                      markPaid: ord.paymentMode === 'pay_at_desk' || ord.paymentStatus !== 'paid',
+                    });
+                    setSelectedTable(null);
+                    loadTables();
+                  } catch (err) {
+                    setSettleError(err?.message || "Couldn't settle bill.");
+                  } finally {
+                    setSettling(false);
+                  }
+                }}
+              />
+            )}
             {canTakeOrder && (
               <DialogButton
                 title="+ Add Items"
@@ -227,6 +259,7 @@ export function TableStatusScreen() {
       >
         {selectedTable?.activeOrder ? (
           <View style={{ gap: 12 }}>
+            {settleError ? <Text style={styles.errorText}>{settleError}</Text> : null}
             <ScrollView style={{ maxHeight: 260 }}>
               <View style={styles.modalItems}>
                 {(selectedTable.activeOrder.items ?? []).map((it, idx) => (
