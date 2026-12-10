@@ -40,3 +40,8 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# mobile-tester
+.mobile-tester/state/
+.mobile-tester/**/secrets.local.yaml
+reports/

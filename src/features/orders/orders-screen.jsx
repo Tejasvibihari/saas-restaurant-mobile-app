@@ -633,6 +633,7 @@ export function OrdersScreen() {
         title={`Cancel ${cancelTarget?.orderNumber || 'order'}?`}
         message="This will notify staff and close the customer's table session."
         confirmLabel="Cancel Order"
+        cancelLabel="Keep Order"
         destructive
         onCancel={() => setCancelTarget(null)}
         onConfirm={() => {

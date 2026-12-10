@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { PageHeader } from '../../components/page-header';
 import { SectionCard } from '../../components/section-card';
@@ -419,7 +419,11 @@ export function DashboardScreen() {
                     style={styles.quickItem}
                   >
                     <View style={styles.quickIcon}>
-                      <Ionicons name={item.icon} size={18} color={colors.accent} />
+                      {item.iconSet === 'mci' ? (
+                        <MaterialCommunityIcons name={item.icon} size={18} color={colors.accent} />
+                      ) : (
+                        <Ionicons name={item.icon} size={18} color={colors.accent} />
+                      )}
                     </View>
                     <View style={styles.quickCopy}>
                       <Text numberOfLines={1} style={styles.quickLabel}>

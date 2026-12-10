@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useFloatingBar } from '../../components/layout/app-shell';
@@ -42,6 +42,21 @@ function getDisplayPrice(item) {
       ? (variants.find((v) => v.isDefault) ?? variants[0]).price
       : item.price ?? 0;
   return getOfferPrice(base, item.discount);
+}
+
+// Unsaved carts per table for this app session, so leaving Take Order (back, drawer,
+// tabs) and coming back to the same table doesn't silently throw the order away.
+const cartDrafts = new Map();
+const draftKey = (branchId, tableId) => `${branchId || 'default'}:${tableId}`;
+
+// Returns an error message for an invalid optional mobile number, or '' when it's fine.
+function validatePhone(raw) {
+  const value = raw.trim();
+  if (!value) return '';
+  if (!/^\+?[\d\s-]+$/.test(value)) return 'Mobile number can only contain digits, spaces, - and a leading +.';
+  const digits = value.replace(/\D/g, '');
+  if (digits.length < 10 || digits.length > 13) return 'Enter a full mobile number (10 digits, optionally with country code).';
+  return '';
 }
 
 function formatCurrency(val) {
@@ -142,6 +157,39 @@ export function TakeOrderScreen() {
       ? Math.round((cartSubtotal * Math.min(100, val)) / 100)
       : Math.min(cartSubtotal, val);
   }, [canApplyDiscount, discountType, discountValue, cartSubtotal]);
+
+  const discountError = useMemo(() => {
+    if (!canApplyDiscount || !discountValue.trim()) return '';
+    const val = Number(discountValue);
+    if (!Number.isFinite(val) || val < 0) return 'Enter a valid discount.';
+    if (discountType === 'percentage' && val > 100) return 'Percentage discount cannot exceed 100%.';
+    if (discountType === 'flat' && val > cartSubtotal) return 'Flat discount cannot exceed the items subtotal.';
+    return '';
+  }, [canApplyDiscount, discountType, discountValue, cartSubtotal]);
+  const phoneError = useMemo(() => validatePhone(customerPhone), [customerPhone]);
+
+  const openTable = (table, defaults = {}) => {
+    const draft = cartDrafts.get(draftKey(branchId, table.id));
+    setSelectedTable(table);
+    setCart(draft?.cart ?? []);
+    setCustomerName(draft?.customerName ?? defaults.customerName ?? '');
+    setCustomerPhone(draft?.customerPhone ?? defaults.customerPhone ?? '');
+    setCustomerNote(draft?.customerNote ?? '');
+    setDiscountType(draft?.discountType ?? 'percentage');
+    setDiscountValue(draft?.discountValue ?? '');
+    setSubmitError('');
+  };
+
+  // Keep the selected table's draft in step with the cart and guest details.
+  useEffect(() => {
+    if (!selectedTable) return;
+    const key = draftKey(branchId, selectedTable.id);
+    if (cart.length === 0) {
+      cartDrafts.delete(key);
+      return;
+    }
+    cartDrafts.set(key, { cart, customerName, customerPhone, customerNote, discountType, discountValue });
+  }, [branchId, selectedTable, cart, customerName, customerPhone, customerNote, discountType, discountValue]);
 
   const qtyByItemId = useMemo(() => {
     const map = new Map();
@@ -261,6 +309,10 @@ export function TakeOrderScreen() {
 
   const handlePlaceOrder = async () => {
     if (!selectedTable || cart.length === 0) return;
+    if (phoneError || discountError) {
+      setSubmitError(phoneError || discountError);
+      return;
+    }
     setSubmitting(true);
     setSubmitError('');
     try {
@@ -281,6 +333,8 @@ export function TakeOrderScreen() {
           notes: c.notes,
         })),
       });
+      cartDrafts.delete(draftKey(branchId, selectedTable.id));
+      setCart([]);
       notifyOrderUpdates();
       setCartOpen(false);
       router.navigate('/orders');
@@ -341,6 +395,7 @@ export function TakeOrderScreen() {
             {selectedTable ? (
               <Pressable
                 onPress={() => {
+                  // The cart stays saved as this table's draft and comes back when it's reopened.
                   setSelectedTable(null);
                   setCart([]);
                   setSubmitError('');
@@ -409,9 +464,7 @@ export function TakeOrderScreen() {
                   <Pressable
                     key={table.id}
                     onPress={() => {
-                      setSelectedTable(table);
-                      setCustomerName('');
-                      setCustomerPhone('');
+                      openTable(table);
                     }}
                     style={styles.tableCard}
                   >
@@ -440,9 +493,10 @@ export function TakeOrderScreen() {
                   <Pressable
                     key={table.id}
                     onPress={() => {
-                      setSelectedTable(table);
-                      setCustomerName(table.activeOrder?.customerName || '');
-                      setCustomerPhone(table.activeOrder?.customerPhone || '');
+                      openTable(table, {
+                        customerName: table.activeOrder?.customerName || '',
+                        customerPhone: table.activeOrder?.customerPhone || '',
+                      });
                     }}
                     style={[styles.tableCard, styles.occupiedCard]}
                   >
@@ -571,7 +625,7 @@ export function TakeOrderScreen() {
         animationType="slide"
         onRequestClose={() => setCartOpen(false)}
       >
-        <View style={styles.cartModalOverlay}>
+        <KeyboardAvoidingView behavior="padding" style={styles.cartModalOverlay}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setCartOpen(false)} />
           <View style={styles.cartModalCard}>
             <View style={styles.cartModalHeader}>
@@ -600,22 +654,23 @@ export function TakeOrderScreen() {
                 <Text style={styles.optionalHeading}>Guest Details (Optional)</Text>
                 <TextInput
                   value={customerName}
-                  onChangeText={setCustomerName}
+                  onChangeText={(v) => { setCustomerName(v); setSubmitError(''); }}
                   placeholder="Customer name (optional)"
                   placeholderTextColor={colors.textMuted}
                   style={styles.input}
                 />
                 <TextInput
                   value={customerPhone}
-                  onChangeText={setCustomerPhone}
+                  onChangeText={(v) => { setCustomerPhone(v); setSubmitError(''); }}
                   placeholder="Mobile number (optional)"
                   placeholderTextColor={colors.textMuted}
                   keyboardType="phone-pad"
                   style={styles.input}
                 />
+                {phoneError ? <Text style={styles.errorText}>{phoneError}</Text> : null}
                 <TextInput
                   value={customerNote}
-                  onChangeText={setCustomerNote}
+                  onChangeText={(v) => { setCustomerNote(v); setSubmitError(''); }}
                   placeholder="Kitchen note (optional)"
                   placeholderTextColor={colors.textMuted}
                   style={styles.input}
@@ -627,7 +682,7 @@ export function TakeOrderScreen() {
                   <Text style={styles.optionalHeading}>Manual Discount (Optional)</Text>
                   <View style={styles.optionWrap}>
                     <Pressable
-                      onPress={() => setDiscountType('percentage')}
+                      onPress={() => { setDiscountType('percentage'); setSubmitError(''); }}
                       style={[styles.chip, discountType === 'percentage' && styles.chipActive, { flex: 1, alignItems: 'center' }]}
                     >
                       <Text style={[styles.chipText, discountType === 'percentage' && styles.chipTextActive]}>
@@ -635,7 +690,7 @@ export function TakeOrderScreen() {
                       </Text>
                     </Pressable>
                     <Pressable
-                      onPress={() => setDiscountType('flat')}
+                      onPress={() => { setDiscountType('flat'); setSubmitError(''); }}
                       style={[styles.chip, discountType === 'flat' && styles.chipActive, { flex: 1, alignItems: 'center' }]}
                     >
                       <Text style={[styles.chipText, discountType === 'flat' && styles.chipTextActive]}>
@@ -645,12 +700,13 @@ export function TakeOrderScreen() {
                   </View>
                   <TextInput
                     value={discountValue}
-                    onChangeText={setDiscountValue}
+                    onChangeText={(v) => { setDiscountValue(v); setSubmitError(''); }}
                     placeholder={discountType === 'percentage' ? 'Discount %' : 'Discount ₹'}
                     placeholderTextColor={colors.textMuted}
                     keyboardType="decimal-pad"
                     style={styles.input}
                   />
+                  {discountError ? <Text style={styles.errorText}>{discountError}</Text> : null}
                 </View>
               )}
 
@@ -694,7 +750,7 @@ export function TakeOrderScreen() {
                 </View>
               )}
               <View style={styles.subtotalRow}>
-                <Text style={styles.subtotalLabel}>Items Subtotal</Text>
+                <Text style={styles.subtotalLabel}>{manualDiscountAmount > 0 ? 'Total' : 'Items Subtotal'}</Text>
                 <Text style={styles.subtotalValue}>
                   {formatCurrency(Math.max(0, cartSubtotal - manualDiscountAmount))}
                 </Text>
@@ -714,7 +770,7 @@ export function TakeOrderScreen() {
               </Pressable>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Variant / Customization Modal */}
@@ -998,7 +1054,7 @@ function makeStyles(colors) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    cartModalScroll: { maxHeight: 360 },
+    cartModalScroll: { maxHeight: 360, flexGrow: 0, flexShrink: 1 },
     cartFields: { gap: 8, marginBottom: 12 },
     optionalHeading: { color: colors.textMuted, fontSize: 11, fontWeight: '700', textTransform: 'uppercase' },
     input: {

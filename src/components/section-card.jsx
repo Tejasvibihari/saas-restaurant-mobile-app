@@ -14,5 +14,5 @@ export function SectionCard({ title, action, onActionPress, children, style }) {
       <Text style={styles.action}>{action}</Text>
     )
   ) : null;
-  return <View style={[styles.card, style]}><View style={styles.header}><Text style={styles.title}>{title}</Text>{actionNode}</View>{children}</View>;
+  return <View style={[styles.card, style]}>{title || actionNode ? <View style={styles.header}><Text style={styles.title}>{title}</Text>{actionNode}</View> : null}{children}</View>;
 }

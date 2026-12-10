@@ -1,10 +1,16 @@
 {
   "expo": {
-    "name": "saas-restaurant",
-    "slug": "saas-restaurant",
+    "owner": "tejasvibihari",
+    "name": "Bill Settle",
+    "slug": "bill-settle",
     "version": "1.0.0",
-    "scheme": "saasrestaurant",
+    "scheme": "billsettle",
     "orientation": "default",
+    "extra": {
+      "eas": {
+        "projectId": "82c1dd01-8a33-4ae9-838d-6f354e398fcd"
+      }
+    },
     "plugins": [
       [
         "expo-router",
@@ -40,7 +46,7 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "package": "com.tejasvibihari.saasrestaurant"
+      "package": "com.roottechnology.billsettle"
     },
     "web": {
       "favicon": "./assets/favicon.png"

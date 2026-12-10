@@ -352,7 +352,12 @@ export function MenuScreen() {
       {feedback ? (
         <View style={styles.feedbackBanner}>
           <Text style={styles.feedbackText}>{feedback}</Text>
-          <Pressable onPress={() => setFeedback('')}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss message"
+            hitSlop={10}
+            onPress={() => setFeedback('')}
+          >
             <Ionicons name="close" size={16} color={colors.accent} />
           </Pressable>
         </View>
@@ -529,11 +534,19 @@ export function MenuScreen() {
 
                         {canManageMenu && (
                           <View style={styles.itemActions}>
-                            <Pressable onPress={() => openEditItem(item)} style={styles.iconBtn}>
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`Edit ${item.name}`}
+                              onPress={() => openEditItem(item)}
+                              style={styles.iconBtn}
+                            >
                               <Ionicons name="create-outline" size={15} color={colors.accent} />
                               <Text style={styles.iconBtnText}>Edit</Text>
                             </Pressable>
                             <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`Delete ${item.name}`}
+                              hitSlop={6}
                               onPress={() =>
                                 setDeleteTarget({ type: 'item', id: item.id, name: item.name })
                               }
@@ -558,7 +571,11 @@ export function MenuScreen() {
         visible={itemModalOpen}
         onClose={() => !savingItem && setItemModalOpen(false)}
         title={editingItem ? 'Edit Dish' : 'Add New Dish'}
-        description="Update dish details, pricing, category, and stock availability."
+        description={
+          editingItem
+            ? 'Update dish details, pricing, category, and stock availability.'
+            : 'Add a dish with its price, food type, category, and description.'
+        }
         actions={
           <>
             <DialogButton
@@ -573,7 +590,7 @@ export function MenuScreen() {
           </>
         }
       >
-        <ScrollView style={{ maxHeight: 380 }} keyboardShouldPersistTaps="handled">
+        <ScrollView style={{ maxHeight: 380, flexGrow: 0, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
           <View style={styles.modalForm}>
             {itemError ? <Text style={styles.modalError}>{itemError}</Text> : null}
 
@@ -581,7 +598,7 @@ export function MenuScreen() {
               <Text style={styles.fieldLabel}>Dish Name *</Text>
               <TextInput
                 value={itemName}
-                onChangeText={setItemName}
+                onChangeText={(v) => { setItemName(v); setItemError(''); }}
                 placeholder="e.g. Paneer Butter Masala"
                 placeholderTextColor={colors.textMuted}
                 style={styles.modalInput}
@@ -592,7 +609,7 @@ export function MenuScreen() {
               <Text style={styles.fieldLabel}>Price (₹) *</Text>
               <TextInput
                 value={itemPrice}
-                onChangeText={setItemPrice}
+                onChangeText={(v) => { setItemPrice(v); setItemError(''); }}
                 placeholder="e.g. 240"
                 placeholderTextColor={colors.textMuted}
                 keyboardType="decimal-pad"

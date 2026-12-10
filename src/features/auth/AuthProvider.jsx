@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Platform } from 'react-native';
 import { authApi, setUnauthorizedHandler } from '../../services/api';
 import { getAuthToken, setAuthToken } from '../../services/api/auth-storage';
 
@@ -60,6 +61,14 @@ export function AuthProvider({ children }) {
   }, []);
   const logout = useCallback(async () => {
     try { await authApi.logout(); } catch { /* Always clear the local session. */ }
+    // Drop the cached Google session too, otherwise the next "Continue with Google"
+    // silently reuses the previous account without showing the account chooser.
+    if (Platform.OS !== 'web') {
+      try {
+        const { GoogleSignin } = await import('@react-native-google-signin/google-signin');
+        await GoogleSignin.signOut();
+      } catch { /* Not signed in with Google, or the native module is unavailable. */ }
+    }
     await setAuthToken('');
     expireSession();
   }, [expireSession]);

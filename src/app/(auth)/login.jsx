@@ -22,6 +22,9 @@ export default function LoginScreen() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  // A validation or sign-in error describes the last attempt; drop it once the user edits a field.
+  const edit = (apply) => (value) => { apply(value); setError(''); };
   const styles = StyleSheet.create({
     tabs: { flexDirection: 'row', backgroundColor: colors.surfaceMuted, borderRadius: 12, padding: 4, marginBottom: 18 },
     tab: { flex: 1, minHeight: 38, justifyContent: 'center', alignItems: 'center', borderRadius: 9 },
@@ -155,7 +158,7 @@ export default function LoginScreen() {
       {subFlow === 'verify_email' ? (
         <>
           <Text style={styles.staffHint}>Verifying {email}</Text>
-          <FormField label="6-digit Email Code" value={otpCode} onChangeText={(v) => setOtpCode(v.replace(/\D/g, '').slice(0, 6))} placeholder="123456" keyboardType="number-pad" maxLength={6} />
+          <FormField label="6-digit Email Code" value={otpCode} onChangeText={edit((v) => setOtpCode(v.replace(/\D/g, '').slice(0, 6)))} placeholder="123456" keyboardType="number-pad" maxLength={6} />
           <View style={styles.linkRow}>
             <Pressable onPress={resendVerification}><Text style={styles.linkText}>Resend code</Text></Pressable>
             <Pressable onPress={resetSubFlow}><Text style={styles.mutedLink}>Back to sign in</Text></Pressable>
@@ -163,11 +166,11 @@ export default function LoginScreen() {
         </>
       ) : subFlow === 'forgot_password' ? (
         <>
-          <FormField label="Registered email" value={email} onChangeText={setEmail} placeholder="owner@restaurant.com" keyboardType="email-address" editable={!otpSent} />
+          <FormField label="Registered email" value={email} onChangeText={edit(setEmail)} placeholder="owner@restaurant.com" keyboardType="email-address" editable={!otpSent} />
           {otpSent && (
             <>
-              <FormField label="6-digit Reset Code" value={otpCode} onChangeText={(v) => setOtpCode(v.replace(/\D/g, '').slice(0, 6))} placeholder="123456" keyboardType="number-pad" maxLength={6} />
-              <FormField label="New Password (min 8 chars)" value={newSecret} onChangeText={setNewSecret} placeholder="Enter new password" secureTextEntry />
+              <FormField label="6-digit Reset Code" value={otpCode} onChangeText={edit((v) => setOtpCode(v.replace(/\D/g, '').slice(0, 6)))} placeholder="123456" keyboardType="number-pad" maxLength={6} />
+              <FormField label="New Password (min 8 chars)" value={newSecret} onChangeText={edit(setNewSecret)} placeholder="Enter new password" secureTextEntry />
             </>
           )}
           <Pressable onPress={resetSubFlow}><Text style={styles.mutedLink}>← Back to sign in</Text></Pressable>
@@ -175,19 +178,19 @@ export default function LoginScreen() {
       ) : subFlow === 'forgot_pin' ? (
         <>
           <Text style={styles.staffHint}>Enter your mobile number to receive a reset code on your registered email, or ask your Owner / Branch Manager to override your PIN.</Text>
-          <FormField label="Mobile number" value={phone} onChangeText={setPhone} placeholder="+91 98765 00000" keyboardType="phone-pad" editable={!otpSent} />
+          <FormField label="Mobile number" value={phone} onChangeText={edit(setPhone)} placeholder="+91 98765 00000" keyboardType="phone-pad" editable={!otpSent} />
           {otpSent && (
             <>
-              <FormField label="6-digit Email Code" value={otpCode} onChangeText={(v) => setOtpCode(v.replace(/\D/g, '').slice(0, 6))} placeholder="123456" keyboardType="number-pad" maxLength={6} />
-              <FormField label="New 6-digit PIN" value={newSecret} onChangeText={(v) => setNewSecret(v.replace(/\D/g, '').slice(0, 6))} placeholder="••••••" keyboardType="number-pad" secureTextEntry maxLength={6} />
+              <FormField label="6-digit Email Code" value={otpCode} onChangeText={edit((v) => setOtpCode(v.replace(/\D/g, '').slice(0, 6)))} placeholder="123456" keyboardType="number-pad" maxLength={6} />
+              <FormField label="New 6-digit PIN" value={newSecret} onChangeText={edit((v) => setNewSecret(v.replace(/\D/g, '').slice(0, 6)))} placeholder="••••••" keyboardType="number-pad" secureTextEntry maxLength={6} />
             </>
           )}
           <Pressable onPress={resetSubFlow}><Text style={styles.mutedLink}>← Back to PIN login</Text></Pressable>
         </>
       ) : mode === 'owner' ? (
         <>
-          <FormField label="Email address" value={email} onChangeText={setEmail} placeholder="owner@restaurant.com" keyboardType="email-address" autoComplete="email" textContentType="emailAddress" />
-          <FormField label="Password" value={password} onChangeText={setPassword} placeholder="Enter your password" secureTextEntry autoComplete="current-password" textContentType="password" />
+          <FormField label="Email address" value={email} onChangeText={edit(setEmail)} placeholder="owner@restaurant.com" keyboardType="email-address" autoComplete="email" textContentType="emailAddress" />
+          <FormField label="Password" value={password} onChangeText={edit(setPassword)} placeholder="Enter your password" secureTextEntry autoComplete="current-password" textContentType="password" />
           <Pressable onPress={() => { setSubFlow('forgot_password'); setOtpSent(false); setError(''); setNotice(''); }} style={{ alignSelf: 'flex-end' }}>
             <Text style={styles.linkText}>Forgot password?</Text>
           </Pressable>
@@ -195,8 +198,8 @@ export default function LoginScreen() {
       ) : (
         <>
           <Text style={styles.staffHint}>Use the mobile number and 6-digit PIN provided by your restaurant owner.</Text>
-          <FormField label="Mobile number" value={phone} onChangeText={setPhone} placeholder="+91 98765 00000" keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" />
-          <FormField label="6-digit PIN" value={pin} onChangeText={(value) => setPin(value.replace(/\D/g, '').slice(0, 6))} placeholder="••••••" keyboardType="number-pad" secureTextEntry maxLength={6} />
+          <FormField label="Mobile number" value={phone} onChangeText={edit(setPhone)} placeholder="+91 98765 00000" keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" />
+          <FormField label="6-digit PIN" value={pin} onChangeText={edit((value) => setPin(value.replace(/\D/g, '').slice(0, 6)))} placeholder="••••••" keyboardType="number-pad" secureTextEntry maxLength={6} />
           <Pressable onPress={() => { setSubFlow('forgot_pin'); setOtpSent(false); setError(''); setNotice(''); }} style={{ alignSelf: 'flex-end' }}>
             <Text style={styles.linkText}>Forgot PIN?</Text>
           </Pressable>
