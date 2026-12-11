@@ -20,6 +20,20 @@
       ],
       "expo-secure-store",
       "expo-notifications",
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Bill Settle to use your photos for dish images and menu imports.",
+          "cameraPermission": "Allow Bill Settle to use your camera to photograph dishes and printed menus."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Bill Settle to use your location to set the branch geo-fence for dine-in orders."
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -46,7 +60,8 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "package": "com.roottechnology.billsettle"
+      "package": "com.roottechnology.billsettle",
+      "versionCode": 3
     },
     "web": {
       "favicon": "./assets/favicon.png"

@@ -45,7 +45,20 @@ export async function apiRequest(path, { method = 'GET', body, auth = true } = {
 const get = (path) => apiRequest(path);
 const post = (path, body, options) => apiRequest(path, { method: 'POST', body, ...options });
 const patch = (path, body) => apiRequest(path, { method: 'PATCH', body });
+const put = (path, body) => apiRequest(path, { method: 'PUT', body });
 const del = (path, body) => apiRequest(path, { method: 'DELETE', body });
+
+function withQuery(path, params = {}) {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    // "all" means no filter for list filters; scope=all is a real choice (every branch).
+    if (value !== undefined && value !== null && value !== '' && (value !== 'all' || key === 'scope')) {
+      search.set(key, String(value));
+    }
+  }
+  const qs = search.toString();
+  return qs ? `${path}?${qs}` : path;
+}
 
 export const authApi = {
   me: () => get('/api/v1/admin/auth/me'),
@@ -97,7 +110,13 @@ export const ordersApi = {
 };
 
 export const tablesApi = {
-  getOverview: () => get('/api/v1/admin/tables'),
+  getOverview: (branchId) => get(withQuery('/api/v1/admin/tables', { branchId })),
+  create: (body) => post('/api/v1/admin/tables', body),
+  bulkCreate: (body) => post('/api/v1/admin/tables/bulk-create', body),
+  update: (id, body) => patch(`/api/v1/admin/tables/${id}`, body),
+  remove: (id) => del(`/api/v1/admin/tables/${id}`),
+  bulkDelete: (tableIds) => post('/api/v1/admin/tables/bulk-delete', { tableIds }),
+  updateGeofence: (branchId, body) => patch(`/api/v1/admin/tables/branches/${branchId}/geofence`, body),
 };
 
 export const menuApi = {
@@ -116,6 +135,16 @@ export const menuApi = {
   createItem: (body) => post('/api/v1/admin/menu/items', body),
   updateItem: (id, body) => patch(`/api/v1/admin/menu/items/${id}`, body),
   deleteItem: (id) => del(`/api/v1/admin/menu/items/${id}`),
+  bulkDeleteItems: (itemIds) => post('/api/v1/admin/menu/items/bulk-delete', { itemIds }),
+  seedCategories: (branchId) => post('/api/v1/admin/menu/categories/seed', { branchId: branchId || undefined }),
+  /** Photo library first; the server searches the web only when nothing local matches. */
+  searchImages: (q, { web, local, category } = {}) =>
+    get(withQuery('/api/v1/admin/menu/image-search', { q, web: web ? '1' : '', local: local ? '1' : '', category })),
+  generateDescription: (body) => post('/api/v1/admin/menu/generate-description', body),
+  aiModels: () => get('/api/v1/admin/menu/ai-models'),
+  unlockAiModels: (pin) => post('/api/v1/admin/menu/ai-models/unlock', { pin }),
+  extractFromFile: (body) => post('/api/v1/admin/menu/extract-from-file', body),
+  bulkImport: (body) => post('/api/v1/admin/menu/bulk-import', body),
 };
 
 export const notificationsApi = {
