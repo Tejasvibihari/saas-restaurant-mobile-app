@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
 import { AuthProvider, useAuth } from '../features/auth/AuthProvider';
+import { AppUpdateGate } from '../features/app-update/app-update-gate';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -42,7 +43,7 @@ function AppNavigator() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <ThemeProvider><AuthProvider><AppNavigator /></AuthProvider></ThemeProvider>
+      <ThemeProvider><AppUpdateGate><AuthProvider><AppNavigator /></AuthProvider></AppUpdateGate></ThemeProvider>
     </SafeAreaProvider>
   );
 }

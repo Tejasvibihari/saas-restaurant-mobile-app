@@ -60,8 +60,7 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "package": "com.roottechnology.billsettle",
-      "versionCode": 3
+      "package": "com.roottechnology.billsettle"
     },
     "web": {
       "favicon": "./assets/favicon.png"

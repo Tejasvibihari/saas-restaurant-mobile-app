@@ -158,31 +158,35 @@ export const supportApi = {
   markRead: () => patch('/api/v1/admin/support/read', {}),
 };
 
+const INVENTORY = '/api/v1/admin/inventory';
+
 export const inventoryApi = {
-  overview: ({ branchId, search, category, lowStockOnly } = {}) => {
-    const params = new URLSearchParams();
-    if (branchId) params.set('branchId', branchId);
-    if (search) params.set('search', search);
-    if (category && category !== 'all') params.set('category', category);
-    if (lowStockOnly) params.set('lowStockOnly', 'true');
-    const qs = params.toString() ? `?${params.toString()}` : '';
-    return get(`/api/v1/admin/inventory${qs}`);
-  },
-  transactions: (branchId) => {
-    const qs = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
-    return get(`/api/v1/admin/inventory/transactions${qs}`);
-  },
-  createItem: (body) => post('/api/v1/admin/inventory', body),
-  updateItem: (id, body) => patch(`/api/v1/admin/inventory/${id}`, body),
-  adjustItem: (id, body) => post(`/api/v1/admin/inventory/${id}/adjust`, body),
-  deleteItem: (id) => del(`/api/v1/admin/inventory/${id}`),
-  expenses: (branchId) => {
-    const qs = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
-    return get(`/api/v1/admin/inventory/expenses${qs}`);
-  },
-  createExpense: (body) => post('/api/v1/admin/inventory/expenses', body),
-  settleExpense: (id) => patch(`/api/v1/admin/inventory/expenses/${id}/settle`, {}),
-  deleteExpense: (id) => del(`/api/v1/admin/inventory/expenses/${id}`),
+  overview: (params) => get(withQuery(INVENTORY, params)),
+  transactions: (params) => get(withQuery(`${INVENTORY}/transactions`, params)),
+  shoppingList: (params) => get(withQuery(`${INVENTORY}/shopping-list`, params)),
+  recipeCosts: (params) => get(withQuery(`${INVENTORY}/recipe-costs`, params)),
+  linkSuggestions: (params) => get(withQuery(`${INVENTORY}/link-suggestions`, params)),
+
+  createItem: (body) => post(INVENTORY, body),
+  bulkCreate: (body) => post(`${INVENTORY}/bulk`, body),
+  updateItem: (id, body) => patch(`${INVENTORY}/${id}`, body),
+  deleteItem: (id) => del(`${INVENTORY}/${id}`),
+  adjust: (id, body) => post(`${INVENTORY}/${id}/adjust`, body),
+  bulkRestock: (body) => post(`${INVENTORY}/bulk-restock`, body),
+  stockCount: (body) => post(`${INVENTORY}/stock-count`, body),
+
+  getLinks: (id) => get(`${INVENTORY}/${id}/links`),
+  setLinks: (id, links) => put(`${INVENTORY}/${id}/links`, { links }),
+  applyAutoLinks: (links) => post(`${INVENTORY}/auto-link`, { links }),
+
+  expenses: (params) => get(withQuery(`${INVENTORY}/expenses`, params)),
+  createExpense: (body) => post(`${INVENTORY}/expenses`, body),
+  settleExpense: (id, body = {}) => patch(`${INVENTORY}/expenses/${id}/settle`, body),
+  dashboard: (params) => get(withQuery(`${INVENTORY}/dashboard`, params)),
+  staffCashSummary: (params) => get(withQuery(`${INVENTORY}/staff-cash-summary`, params)),
+  settleSalary: (body) => post(`${INVENTORY}/expenses/settle-salary`, body),
+  undoSalary: (body) => post(`${INVENTORY}/expenses/undo-salary`, body),
+  deleteExpense: (id) => del(`${INVENTORY}/expenses/${id}`),
 };
 
 export const couponsApi = {

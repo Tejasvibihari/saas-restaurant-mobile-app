@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Platform, Text } from 'react-native';
 import { router } from 'expo-router';
-import { useAuth } from '../../features/auth/AuthProvider';
+import { needsOnboarding, useAuth } from '../../features/auth/AuthProvider';
 import { AppButton } from './auth-primitives';
 
 let googleSignInModule;
@@ -42,8 +42,9 @@ export function GoogleAuthButton({ label = 'Continue with Google', onError }) {
         throw new Error('Google did not return an ID token. Please try again.');
       }
 
-      await loginWithGoogle(response.data.idToken);
-      router.replace('/');
+      // New Google accounts (and owners who never finished setup) go to onboarding.
+      const user = await loginWithGoogle(response.data.idToken);
+      router.replace(needsOnboarding(user) ? '/onboarding' : '/');
     } catch (error) {
       const message = String(error?.message || '');
       onError?.(/native module|RNGoogleSignin|TurboModule/i.test(message)

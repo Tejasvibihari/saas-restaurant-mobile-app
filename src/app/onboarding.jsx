@@ -6,6 +6,7 @@ import { AppButton, ChoiceChip, FormField, FormMessage } from '../components/aut
 import { Spinner } from '../components/ui/Spinner';
 import { useAuth, needsOnboarding } from '../features/auth/AuthProvider';
 import { onboardingApi } from '../services/api';
+import { OnboardingChoice } from '../features/onboarding/onboarding-choice';
 import { useTheme } from '../theme/ThemeProvider';
 import { radius } from '../theme/tokens';
 
@@ -78,6 +79,7 @@ export default function OnboardingScreen() {
   const [loadingState, setLoadingState] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [startedInApp, setStartedInApp] = useState(false);
 
   const stepIndex = STEPS.findIndex((item) => item.key === step);
   const stepTitle = STEP_TITLES[step] || STEP_TITLES.restaurant;
@@ -110,9 +112,14 @@ export default function OnboardingScreen() {
     return () => { active = false; };
   }, [step]);
 
-  if (status === 'loading' || loadingState) return <View style={[styles.root, { justifyContent: 'center' }]}><Spinner size="large" label="Loading your setup…" /></View>;
+  const signOut = async () => { await logout(); router.replace('/(auth)/login'); };
+
+  if (status === 'loading') return <View style={[styles.root, { justifyContent: 'center' }]}><Spinner size="large" label="Loading your setup…" /></View>;
   if (status !== 'authenticated') return <Redirect href="/(auth)/login" />;
   if (!needsOnboarding(user)) return <Redirect href="/" />;
+  // After sign-up, let the owner choose: finish setup in the app or in the web admin.
+  if (!startedInApp) return <OnboardingChoice onContinueInApp={() => setStartedInApp(true)} onSignOut={signOut} />;
+  if (loadingState) return <View style={[styles.root, { justifyContent: 'center' }]}><Spinner size="large" label="Loading your setup…" /></View>;
 
   const update = (setter, key, value) => setter((previous) => ({ ...previous, [key]: value }));
   const saveStep = async () => {
@@ -178,8 +185,6 @@ export default function OnboardingScreen() {
     if (step === 'theme') return <View style={styles.section}><View style={styles.options}>{THEMES.map((preset) => <Pressable key={preset.value} accessibilityRole="radio" accessibilityState={{ checked: theme === preset.value }} onPress={() => setTheme(preset.value)} style={[styles.choice, { width: compact ? '100%' : '48%', borderColor: theme === preset.value ? colors.accent : colors.border }, theme === preset.value && styles.choiceSelected]}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}><View style={{ width: 17, height: 17, borderRadius: 9, backgroundColor: preset.color }} /><Text style={styles.choiceTitle}>{preset.label}</Text></View><Text style={styles.choiceHint}>{preset.note}</Text></Pressable>)}</View>{theme === 'custom' && <FormField label="Brand color (hex)" value={customColor} onChangeText={setCustomColor} placeholder="#a78bfa" autoCapitalize="none" />}</View>;
     return <View style={styles.section}><View style={styles.finishSummary}><Text style={styles.summaryTitle}>{restaurant.name || 'Your restaurant'}</Text><Text style={styles.summaryText}>{restaurant.category.replace('_', ' ')} · {restaurant.cuisine || 'Cuisine not set'}</Text><Text style={styles.summaryText}>{branch.name || 'Main Branch'} · {restaurant.city || 'City'}</Text></View><Text style={{ color: colors.textMuted, fontSize: 12, lineHeight: 19 }}>Continue with the {planName} and start your {trialDays}-day free trial. You can manage billing from the web admin later.</Text></View>;
   };
-
-  const signOut = async () => { await logout(); router.replace('/(auth)/login'); };
 
   return <KeyboardAvoidingView behavior="padding" style={styles.root}><StatusBar style={isDark ? 'light' : 'dark'} animated /><ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled"><View style={styles.column}>
     <View style={styles.top}><View style={styles.brand}><View style={styles.brandMark}><Text style={styles.brandLetter}>R</Text></View><Text style={styles.brandText}>Restaurant · Admin</Text></View><Pressable onPress={signOut} style={styles.exitButton}><Text style={styles.exitText}>Save & exit</Text></Pressable></View>
