@@ -1,0 +1,55 @@
+{
+  "project_info": {
+    "project_number": "905545948971",
+    "project_id": "bill-settle-restaurant",
+    "storage_bucket": "bill-settle-restaurant.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:905545948971:android:c1ccce3982ff1afd872f6e",
+        "android_client_info": {
+          "package_name": "com.roottechnology.billsettle"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "905545948971-mudm7hutanj2s8f1cue077hn839vims0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.roottechnology.billsettle",
+            "certificate_hash": "32284db940ba948180534eff25307c5d80a83b0c"
+          }
+        },
+        {
+          "client_id": "905545948971-q6gqd928j84r06ue25t58u42j698heel.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.roottechnology.billsettle",
+            "certificate_hash": "ba22f9c74966887feedf97cae1bc2dae910679b8"
+          }
+        },
+        {
+          "client_id": "905545948971-g64bn76ppropatpha6l7qbrrq1hclh8l.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAuXcCIttdnGsWC_4Xruo2OclbmUuRHY5E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "905545948971-g64bn76ppropatpha6l7qbrrq1hclh8l.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
