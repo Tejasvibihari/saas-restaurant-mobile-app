@@ -5,7 +5,7 @@ import * as Sharing from 'expo-sharing';
 const CUSTOMER_BASE = (
   process.env.EXPO_PUBLIC_CUSTOMER_URL ||
   process.env.EXPO_CUSTOMER_URL ||
-  'https://customer.eatwana.in'
+  'https://customer.billsettle.tech'
 ).replace(/\/$/, '');
 
 /** Same customer link the web admin encodes in its QR codes. */
