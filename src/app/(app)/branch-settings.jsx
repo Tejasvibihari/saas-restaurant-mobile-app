@@ -1,12 +1,3 @@
-import { WebOnlyScreen } from '../../components/web-only-screen';
+import { BranchSettingsScreen } from '../../features/branch-settings/branch-settings-screen';
 
-export default function BranchSettingsRoute() {
-  return (
-    <WebOnlyScreen
-      title="Branch Settings"
-      eyebrow="MANAGE"
-      description="Customize customer QR menu theme and splash screen per branch."
-      webPath="/branch-settings"
-    />
-  );
-}
+export default BranchSettingsScreen;

@@ -1,12 +1,3 @@
-import { WebOnlyScreen } from '../../components/web-only-screen';
+import { CustomersScreen } from '../../features/customers/customers-screen';
 
-export default function CustomersRoute() {
-  return (
-    <WebOnlyScreen
-      title="Customers"
-      eyebrow="MANAGE"
-      description="View customer profiles, mobile numbers, and order history."
-      webPath="/customers"
-    />
-  );
-}
+export default CustomersScreen;

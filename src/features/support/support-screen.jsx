@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { PageHeader } from '../../components/page-header';
 import { SectionCard } from '../../components/section-card';
 import { Spinner } from '../../components/ui/Spinner';
+import { Badge } from '../../components/ui/controls';
 import { supportApi } from '../../services/api';
 import { useTheme } from '../../theme/ThemeProvider';
 import { radius } from '../../theme/tokens';
@@ -31,6 +32,7 @@ export function SupportScreen() {
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const chatRef = useRef(null);
 
   const loadSupport = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
@@ -113,6 +115,12 @@ export function SupportScreen() {
         <View style={styles.sections}>
           {/* Contact Details */}
           <SectionCard title="Super Admin Contact">
+            <View style={styles.statusRow}>
+              <Badge
+                tone={contact?.supportAvailable ? 'success' : 'warning'}
+                label={contact?.supportAvailable ? 'Online' : 'AI Assistant active'}
+              />
+            </View>
             <View style={styles.contactGrid}>
               <Pressable
                 disabled={!waUrl}
@@ -161,13 +169,19 @@ export function SupportScreen() {
           {/* Chat */}
           <SectionCard
             title={`${contact?.platformName || 'Super Admin'} Chat`}
-            subtitle={
-              contact?.supportAvailable
-                ? 'Super Admin is online · AI assists when busy'
-                : 'Super Admin is away · AI Assistant is collecting your query'
-            }
+            action={thread?.status ? thread.status.replace(/_/g, ' ') : undefined}
           >
-            <ScrollView style={styles.chatScroll} nestedScrollEnabled>
+            <Text style={styles.chatHint}>
+              {contact?.supportAvailable
+                ? 'Super Admin is online · AI assists when busy'
+                : 'Super Admin is away · AI Assistant is collecting your query'}
+            </Text>
+            <ScrollView
+              ref={chatRef}
+              style={styles.chatScroll}
+              nestedScrollEnabled
+              onContentSizeChange={() => chatRef.current?.scrollToEnd({ animated: false })}
+            >
               {(thread?.messages || []).length === 0 ? (
                 <Text style={styles.emptyText}>
                   Send a message below to start chatting with Super Admin or our AI Support Assistant.
@@ -286,6 +300,8 @@ function makeStyles(colors) {
     },
     contactLabel: { color: colors.textMuted, fontSize: 10, fontWeight: '700', textTransform: 'uppercase' },
     contactVal: { color: colors.text, fontSize: 13, fontWeight: '700', marginTop: 1 },
+    statusRow: { marginTop: -6, marginBottom: 10 },
+    chatHint: { color: colors.textMuted, fontSize: 11, marginTop: -8, marginBottom: 10 },
     chatScroll: { maxHeight: 340, marginBottom: 10 },
     emptyText: { color: colors.textMuted, fontSize: 12, textAlign: 'center', paddingVertical: 20 },
     msgList: { gap: 8 },

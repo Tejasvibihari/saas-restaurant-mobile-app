@@ -38,7 +38,7 @@ export function Btn({
     secondary: { bg: colors.surface, fg: colors.text, border: colors.border },
     ghost: { bg: 'transparent', fg: colors.textMuted, border: 'transparent' },
     danger: { bg: colors.danger, fg: '#FFFFFF', border: colors.danger },
-    soft: { bg: colors.accentSoft, fg: colors.accent, border: 'transparent' },
+    soft: { bg: colors.accentSoft, fg: colors.text, border: 'transparent' },
     dangerSoft: { bg: colors.dangerSoft, fg: colors.danger, border: 'transparent' },
   }[variant] || { bg: colors.accent, fg: '#FFFFFF', border: colors.accent };
   const small = size === 'sm';
@@ -85,6 +85,7 @@ export function Chip({ label, active, onPress, tone = 'accent', icon, disabled, 
   const { colors } = useTheme();
   const toneColor = tone === 'warning' ? colors.warning : tone === 'success' ? colors.success : tone === 'danger' ? colors.danger : colors.accent;
   const toneSoft = tone === 'warning' ? colors.warningSoft : tone === 'success' ? colors.successSoft : tone === 'danger' ? colors.dangerSoft : colors.accentSoft;
+  const toneText = tone === 'accent' ? colors.text : toneColor; // the accent itself can be too dark to read
   return (
     <Pressable
       accessibilityRole="button"
@@ -107,8 +108,8 @@ export function Chip({ label, active, onPress, tone = 'accent', icon, disabled, 
         style,
       ]}
     >
-      {icon ? <Ionicons name={icon} size={13} color={active ? toneColor : colors.textMuted} /> : null}
-      <Text style={{ color: active ? toneColor : colors.textMuted, fontSize: 12, fontWeight: active ? '700' : '600' }}>
+      {icon ? <Ionicons name={icon} size={13} color={active ? toneText : colors.textMuted} /> : null}
+      <Text style={{ color: active ? toneText : colors.textMuted, fontSize: 12, fontWeight: active ? '700' : '600' }}>
         {label}
       </Text>
     </Pressable>
@@ -229,7 +230,7 @@ export function Checkbox({ checked, onChange, label, disabled }) {
 export function Notice({ tone = 'info', children, onClose, action }) {
   const { colors } = useTheme();
   const map = {
-    info: { bg: colors.accentSoft, fg: colors.accent, icon: 'information-circle-outline' },
+    info: { bg: colors.accentSoft, fg: colors.text, icon: 'information-circle-outline' },
     success: { bg: colors.successSoft, fg: colors.success, icon: 'checkmark-circle-outline' },
     warning: { bg: colors.warningSoft, fg: colors.warning, icon: 'alert-circle-outline' },
     error: { bg: colors.dangerSoft, fg: colors.danger, icon: 'close-circle-outline' },
@@ -259,7 +260,7 @@ export function Badge({ label, tone = 'neutral' }) {
   const { colors } = useTheme();
   const map = {
     neutral: [colors.surfaceMuted, colors.textMuted],
-    accent: [colors.accentSoft, colors.accent],
+    accent: [colors.accentSoft, colors.text], // the owner's accent can be too dark to read as text
     success: [colors.successSoft, colors.success],
     warning: [colors.warningSoft, colors.warning],
     danger: [colors.dangerSoft, colors.danger],

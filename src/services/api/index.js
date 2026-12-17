@@ -80,6 +80,33 @@ export const authApi = {
 
 export const settingsApi = {
   get: () => get('/api/v1/admin/settings'),
+  update: (body) => patch('/api/v1/admin/settings', body),
+  reset: () => post('/api/v1/admin/settings/reset', {}),
+};
+
+const STAFF = '/api/v1/admin/staff';
+
+export const staffApi = {
+  branches: () => get(`${STAFF}/branches`),
+  createBranch: (body) => post(`${STAFF}/branches`, body),
+  updateBranch: (branchId, body) => patch(`${STAFF}/branches/${branchId}`, body),
+  deleteBranch: (branchId) => del(`${STAFF}/branches/${branchId}`),
+  updateManager: (branchId, body) => patch(`${STAFF}/branches/${branchId}/manager`, body),
+  resetManagerPin: (branchId) => post(`${STAFF}/branches/${branchId}/manager/reset-pin`, {}),
+  list: (branchId) => get(`${STAFF}/branches/${branchId}/staff`),
+  create: (branchId, body) => post(`${STAFF}/branches/${branchId}/staff`, body),
+  update: (staffId, body) => patch(`${STAFF}/${staffId}`, body),
+  remove: (staffId) => del(`${STAFF}/${staffId}`),
+  bulkDelete: (staffIds) => post(`${STAFF}/bulk-delete`, { staffIds }),
+  resetPin: (staffId) => post(`${STAFF}/${staffId}/reset-pin`, {}),
+};
+
+export const customersApi = {
+  list: (params) => get(withQuery('/api/v1/admin/orders/customers', params)),
+};
+
+export const reportsApi = {
+  get: (params) => get(withQuery('/api/v1/admin/reports', params)),
 };
 
 export const dashboardApi = {
@@ -117,6 +144,10 @@ export const tablesApi = {
   remove: (id) => del(`/api/v1/admin/tables/${id}`),
   bulkDelete: (tableIds) => post('/api/v1/admin/tables/bulk-delete', { tableIds }),
   updateGeofence: (branchId, body) => patch(`/api/v1/admin/tables/branches/${branchId}/geofence`, body),
+  updateTheme: (branchId, body) => patch(`/api/v1/admin/tables/branches/${branchId}/theme`, body),
+  updateSplash: (branchId, body) => patch(`/api/v1/admin/tables/branches/${branchId}/splash`, body),
+  updateOrderSettings: (branchId, body) => patch(`/api/v1/admin/tables/branches/${branchId}/order-settings`, body),
+  generateThemeAi: (body) => post('/api/v1/admin/tables/theme/generate-ai', body),
 };
 
 export const menuApi = {

@@ -9,7 +9,7 @@ import { ConfirmationModal } from '../../components/ui/FeedbackDialogs';
 import { Spinner } from '../../components/ui/Spinner';
 import { canAccessPath } from '../../config/navigation';
 import { useAuth } from '../../features/auth/AuthProvider';
-import { ordersApi, tablesApi } from '../../services/api';
+import { ordersApi, settingsApi, tablesApi } from '../../services/api';
 import { subscribeOrderUpdates } from '../../services/notifications/order-notifications';
 import { useTheme } from '../../theme/ThemeProvider';
 import { radius } from '../../theme/tokens';
@@ -40,6 +40,26 @@ function resolveImageUrl(raw) {
 function formatCurrency(val) {
   const n = Number(val) || 0;
   return `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+}
+
+/** Heading lines for the receipt; falls back to whichever name exists. */
+function receiptNames(inv, display) {
+  const restaurant = inv.restaurantName || '';
+  const branch = inv.branchName || '';
+  if (display === 'branch') return { title: branch || restaurant || 'Restaurant', subtitle: '' };
+  if (display === 'restaurant') return { title: restaurant || branch || 'Restaurant', subtitle: '' };
+  return { title: restaurant || 'Restaurant', subtitle: branch };
+}
+
+function formatDateTime(value) {
+  const d = value ? new Date(value) : new Date();
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString();
+}
+
+function receiptOrderType(order) {
+  if (order.orderType === 'takeaway') return 'Takeaway';
+  if (order.orderType === 'delivery') return 'Delivery';
+  return `Table ${order.tableNumber ?? '—'}`;
 }
 
 function getStatusTone(status, colors) {
@@ -89,6 +109,7 @@ export function OrdersScreen() {
   const [deliveryEnabled, setDeliveryEnabled] = useState(false);
   const [previewOrder, setPreviewOrder] = useState(null);
   const [invoiceOrder, setInvoiceOrder] = useState(null);
+  const [receiptNameDisplay, setReceiptNameDisplay] = useState('both');
   const [cancelTarget, setCancelTarget] = useState(null);
   const [discountOrder, setDiscountOrder] = useState(null);
   const [discountType, setDiscountType] = useState('percentage');
@@ -112,6 +133,23 @@ export function OrdersScreen() {
       })
       .catch(() => {});
   }, []);
+
+  // The saved choice lives in web admin Settings > Billing & Receipts.
+  const invoiceOrderId = invoiceOrder?.id;
+  useEffect(() => {
+    if (!invoiceOrderId) return undefined;
+    let active = true;
+    settingsApi
+      .get()
+      .then((res) => {
+        const value = res?.settings?.billing?.receiptNameDisplay;
+        if (active && value) setReceiptNameDisplay(value);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [invoiceOrderId]);
 
   const loadOrders = useCallback(async () => {
     setError('');
@@ -208,6 +246,7 @@ export function OrdersScreen() {
   const styles = makeStyles(colors);
   const previewUrl = resolveImageUrl(previewOrder?.paymentScreenshotUrl);
   const inv = invoiceOrder?.invoice ?? {};
+  const names = receiptNames(inv, receiptNameDisplay);
   const invoiceNumber =
     inv.invoiceNumber ||
     `INV-${String(invoiceOrder?.orderNumber || '').replace(/^ORD-/, '')}`;
@@ -574,14 +613,36 @@ export function OrdersScreen() {
         {invoiceOrder ? (
           <ScrollView style={styles.receiptScroll}>
             <View style={styles.receiptPaper}>
-              <Text style={styles.receiptTitle}>
-                {inv.branchName || invoiceOrder.branchName || 'Restaurant Receipt'}
-              </Text>
-              <Text style={styles.receiptMeta}>Invoice: {invoiceNumber}</Text>
-              <Text style={styles.receiptMeta}>Order: {invoiceOrder.orderNumber}</Text>
-              <Text style={styles.receiptMeta}>
-                Date: {new Date(inv.issuedAt || invoiceOrder.createdAt).toLocaleString()}
-              </Text>
+              <Text style={styles.receiptTitle}>{names.title}</Text>
+              {names.subtitle ? <Text style={styles.receiptSubtitle}>{names.subtitle}</Text> : null}
+              {inv.branchAddress ? <Text style={styles.receiptContact}>{inv.branchAddress}</Text> : null}
+              {inv.branchPhone ? <Text style={styles.receiptContact}>Tel: {inv.branchPhone}</Text> : null}
+              {inv.businessTaxId ? (
+                <Text style={[styles.receiptContact, styles.receiptBold]}>TAX ID: {inv.businessTaxId}</Text>
+              ) : null}
+              <View style={styles.receiptDivider} />
+              <View style={styles.receiptRow}>
+                <Text style={styles.receiptMeta}>Invoice:</Text>
+                <Text style={[styles.receiptMeta, styles.receiptValue, styles.receiptBold]}>{invoiceNumber}</Text>
+              </View>
+              <View style={styles.receiptRow}>
+                <Text style={styles.receiptMeta}>Order:</Text>
+                <Text style={[styles.receiptMeta, styles.receiptValue]}>{invoiceOrder.orderNumber}</Text>
+              </View>
+              <View style={styles.receiptRow}>
+                <Text style={styles.receiptMeta}>Date:</Text>
+                <Text style={[styles.receiptMeta, styles.receiptValue]}>{formatDateTime(inv.issuedAt || invoiceOrder.paidAt || invoiceOrder.createdAt)}</Text>
+              </View>
+              <View style={styles.receiptRow}>
+                <Text style={styles.receiptMeta}>Type:</Text>
+                <Text style={[styles.receiptMeta, styles.receiptValue]}>{receiptOrderType(invoiceOrder).toUpperCase()}</Text>
+              </View>
+              {invoiceOrder.customerName ? (
+                <View style={styles.receiptRow}>
+                  <Text style={styles.receiptMeta}>Customer:</Text>
+                  <Text style={[styles.receiptMeta, styles.receiptValue]}>{invoiceOrder.customerName}</Text>
+                </View>
+              ) : null}
               <View style={styles.receiptDivider} />
               {(invoiceOrder.items ?? []).map((it, i) => (
                 <View key={i} style={styles.receiptRow}>
@@ -619,8 +680,18 @@ export function OrdersScreen() {
                   {formatCurrency(invoiceOrder.totalAmount)}
                 </Text>
               </View>
+              <View style={styles.receiptRow}>
+                <Text style={styles.receiptMeta}>Payment</Text>
+                <Text style={[styles.receiptMeta, styles.receiptValue]}>
+                  {(invoiceOrder.paymentStatus || '').replace(/_/g, ' ').toUpperCase()}
+                  {invoiceOrder.paymentMode
+                    ? ` (${invoiceOrder.paymentMode.replace(/_/g, ' ').toUpperCase()})`
+                    : ''}
+                </Text>
+              </View>
+              <View style={styles.receiptDivider} />
               <Text style={styles.receiptFooter}>
-                Payment: {(invoiceOrder.paymentStatus || '').toUpperCase()} · Thank you!
+                {inv.receiptFooter || 'Thank you for dining with us!'}
               </Text>
             </View>
           </ScrollView>
@@ -845,13 +916,17 @@ function makeStyles(colors) {
       padding: 14,
       gap: 4,
     },
-    receiptTitle: { color: '#111111', fontSize: 14, fontWeight: '800', textAlign: 'center', marginBottom: 4 },
+    receiptTitle: { color: '#111111', fontSize: 14, fontWeight: '800', fontFamily: 'monospace', textAlign: 'center', textTransform: 'uppercase' },
+    receiptSubtitle: { color: '#111111', fontSize: 11, fontWeight: '600', fontFamily: 'monospace', textAlign: 'center' },
+    receiptContact: { color: '#444444', fontSize: 10, fontFamily: 'monospace', textAlign: 'center' },
+    receiptBold: { color: '#111111', fontWeight: '700' },
+    receiptValue: { flexShrink: 1, textAlign: 'right' },
     receiptMeta: { color: '#333333', fontSize: 11, fontFamily: 'monospace' },
     receiptDivider: { borderTopWidth: 1, borderTopColor: '#CCCCCC', borderStyle: 'dashed', marginVertical: 6 },
     receiptRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
     receiptText: { color: '#111111', fontSize: 11, fontFamily: 'monospace', flexShrink: 1 },
     receiptTotal: { color: '#000000', fontSize: 13, fontWeight: '800', fontFamily: 'monospace' },
-    receiptFooter: { color: '#444444', fontSize: 10, fontFamily: 'monospace', textAlign: 'center', marginTop: 8 },
+    receiptFooter: { color: '#444444', fontSize: 10, fontFamily: 'monospace', textAlign: 'center' },
     discountTypeRow: { flexDirection: 'row', gap: 8 },
     discountInput: {
       height: 42,

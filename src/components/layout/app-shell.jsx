@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AppState, BackHandler, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NAV_GROUPS, canAccessPath, getBottomNavItems } from '../../config/navigation';
 import { useAuth } from '../../features/auth/AuthProvider';
+import { ConfirmationModal } from '../ui/FeedbackDialogs';
 import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 import { notificationsApi, settingsApi } from '../../services/api';
 import {
@@ -18,6 +19,7 @@ import { radius, spacing } from '../../theme/tokens';
 
 const BASE_URL = (process.env.EXPO_PUBLIC_API_URL || '').replace(/\/$/, '');
 const FloatingBarContext = createContext(null);
+const UnsavedGuardContext = createContext(null);
 
 export function useFloatingBar(renderBar) {
   const setFloatingBar = useContext(FloatingBarContext);
@@ -26,6 +28,19 @@ export function useFloatingBar(renderBar) {
     setFloatingBar(() => renderBar);
     return () => setFloatingBar(null);
   }, [setFloatingBar, renderBar]);
+}
+
+/**
+ * While `what` is a non-empty string (e.g. "settings"), leaving the screen through
+ * the menu, bottom bar or Android back button asks for confirmation first.
+ */
+export function useUnsavedGuard(what) {
+  const setGuard = useContext(UnsavedGuardContext);
+  useEffect(() => {
+    if (!setGuard || !what) return undefined;
+    setGuard(what);
+    return () => setGuard('');
+  }, [setGuard, what]);
 }
 
 function resolveAssetUrl(raw) {
@@ -49,6 +64,8 @@ export function AppShell({ children }) {
   const [collapsed, setCollapsed] = useState(false);
   const [restaurantTitle, setRestaurantTitle] = useState('');
   const [floatingBar, setFloatingBar] = useState(null);
+  const [unsavedGuard, setUnsavedGuard] = useState('');
+  const [pendingLeave, setPendingLeave] = useState(null); // { path } or { back: true }
   const [notifPrefs, setNotifPrefs] = useState({ pushEnabled: true, soundEnabled: true });
 
   const syncSettings = useCallback(() => {
@@ -182,7 +199,30 @@ export function AppShell({ children }) {
 
   const navigateTo = (path) => {
     setDrawerOpen(false);
+    if (unsavedGuard && path !== pathname) {
+      // iOS can't present a dialog while the drawer is still closing.
+      setTimeout(() => setPendingLeave({ path }), drawerOpen ? 350 : 0);
+      return;
+    }
     router.navigate(path);
+  };
+
+  useEffect(() => {
+    if (!unsavedGuard) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setPendingLeave({ back: true });
+      return true;
+    });
+    return () => sub.remove();
+  }, [unsavedGuard]);
+
+  const confirmLeave = () => {
+    const target = pendingLeave;
+    setPendingLeave(null);
+    setUnsavedGuard('');
+    if (target?.path) router.navigate(target.path);
+    else if (router.canGoBack()) router.back();
+    else router.navigate('/');
   };
 
   const renderNavItem = (item, { bottom = false, isCollapsed = false } = {}) => {
@@ -384,7 +424,9 @@ export function AppShell({ children }) {
           automaticallyAdjustKeyboardInsets
         >
           <FloatingBarContext.Provider value={setFloatingBar}>
-            {children}
+            <UnsavedGuardContext.Provider value={setUnsavedGuard}>
+              {children}
+            </UnsavedGuardContext.Provider>
           </FloatingBarContext.Provider>
         </ScrollView>
 
@@ -398,6 +440,17 @@ export function AppShell({ children }) {
           </View>
         )}
       </View>
+
+      <ConfirmationModal
+        visible={Boolean(pendingLeave)}
+        title="Leave without saving?"
+        message={`Your ${unsavedGuard || 'recent'} changes haven't been saved and will be lost.`}
+        confirmLabel="Leave"
+        cancelLabel="Stay"
+        destructive
+        onCancel={() => setPendingLeave(null)}
+        onConfirm={confirmLeave}
+      />
 
       {!isWide && (
         <Modal
